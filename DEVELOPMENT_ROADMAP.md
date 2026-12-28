@@ -1,6 +1,6 @@
 # Ascension development order
 
-Stable reference fed4818, version 0.3.0. Keep main and Pages stable until owner approval.
+Baseline fed4818, version 0.3.0. Publish each completed phase to main after verification. Keep unfinished changes on the development branch.
 
 0. Audit current stages, save, input, deployment and baseline.
 1. Impact 0.4.0 — precise returns, capture, touch, HUD and performance.
