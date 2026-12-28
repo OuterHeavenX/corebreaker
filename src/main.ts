@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { build, awardStage, settle } from './city';
 import { cityView } from './skyline';
 import Phaser from 'phaser';
@@ -134,8 +135,21 @@ catch (err) {
 } }; }
 function range(k: keyof Settings, label: string, v: number, min: number, max: number, step: number) { return `<label class="setting"><span>${label}</span><input data-setting="${k}" type="range" min="${min}" max="${max}" step="${step}" value="${v}"></label>`; }
 function toggle(k: keyof Settings, label: string, s: Settings) { return `<label class="setting"><span>${label}</span><input data-setting="${k}" type="checkbox" ${s[k] ? 'checked' : ''}></label>`; }
-if ('serviceWorker' in navigator)
-    addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => { }));
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+    addEventListener('load', async () => {
+        try {
+            const registration = await navigator.serviceWorker.register('./sw.js');
+            const notice = () => toast('UPDATE READY · CLOSE ALL GAME TABS AND REOPEN');
+            if (registration.waiting) notice();
+            registration.addEventListener('updatefound', () => {
+                const worker = registration.installing;
+                worker?.addEventListener('statechange', () => {
+                    if (worker.state === 'installed' && navigator.serviceWorker.controller) notice();
+                });
+            });
+        } catch { toast('OFFLINE CACHE UNAVAILABLE'); }
+    });
+}
 audio.settings = progress.settings;
 document.addEventListener('pointerdown', () => audio.unlock(), { passive: true });
 document.addEventListener('keydown', () => audio.unlock());

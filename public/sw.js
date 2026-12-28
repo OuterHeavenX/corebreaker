@@ -1,4 +1,22 @@
-const CACHE='corebreaker-v0.5.0-dev';
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./index.html','./manifest.webmanifest','./icon.svg']))));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('corebreaker-')&&x!==CACHE).map(x=>caches.delete(x))))));
-self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put(e.request,c));return r}).catch(()=>caches.match(e.request))) });
+const prefix = 'corebreaker:' + self.registration.scope + ':';
+const nameForBuild = prefix + '__VERSION__';
+const files = ['./','./index.html','./manifest.webmanifest','./icon.svg', /* ASSETS */];
+self.addEventListener('install', event => event.waitUntil((async () => {
+    const cache = await caches.open(nameForBuild);
+    await cache.addAll(files.map(file => new Request(new URL(file,self.registration.scope),{cache:'reload'})));
+})()));
+// Wait for old clients to close. A running game keeps its complete asset set.
+self.addEventListener('activate', event => event.waitUntil((async () => {
+    for(const key of await caches.keys()){
+        if(key.startsWith(prefix) && key!==nameForBuild) await caches.delete(key);
+    }
+    await self.clients.claim();
+})()));
+self.addEventListener('fetch', event => {
+    const request=event.request;
+    if(request.method!=='GET' || !request.url.startsWith(self.registration.scope)) return;
+    event.respondWith((async () => {
+        const cache=await caches.open(nameForBuild);
+        return await cache.match(request,{ignoreSearch:request.mode==='navigate'}) || fetch(request);
+    })());
+});
