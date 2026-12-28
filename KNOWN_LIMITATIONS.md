@@ -1,3 +1,13 @@
+# Arsenal 0.6.0
+
+- Mobile testing uses Chromium touch emulation. Physical Safari, Android, Deck, gamepad navigation, speakers and sustained GPU performance remain unverified.
+- Item art uses six illustrated slot silhouettes with model-specific engraving and rarity colors. Inventory and pity counters are local. Inventory has no automatic sale or size cap. Export periodically and watch for storage warnings. A browser storage quota can prevent saving.
+- Dismantling is permanent. Rebirth blueprint mounts remain separate. Phoenix resets on stage retry as does the combat simulation. Actual player difficulty and economy pacing need playtesting.
+- Recovery now prompts for import or explicit reset if both available copies fail validation. Keep exported backups before switching hosts.
+- Weapon evolution, mastery and final ship ultimates remain later work.
+
+## Historical notes before Arsenal
+
 # Ascension playtest limitations
 
 - The city uses stylized SVG animation. Population is aggregate. Pedestrians and traffic are decorative. Sorties reuse existing stages. Blueprint equipment and charged lab effects precede the full Arsenal and Evolution systems.
