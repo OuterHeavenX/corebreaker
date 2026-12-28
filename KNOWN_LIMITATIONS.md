@@ -1,6 +1,6 @@
 # Ascension playtest limitations
 
-- Rebirth is partial. Districts still need richer reconstruction, weather, time of day, inhabitants, custom services and unlocks. Capacity currently changes housing statistics only. New rescues earn alloy, old milestones credit levels once on migration. The legacy memorial is separate.
+- The city uses stylized SVG animation. Population is aggregate. Pedestrians and traffic are decorative. Sorties reuse existing stages. Blueprint equipment and charged lab effects precede the full Arsenal and Evolution systems.
 - Surge is an interim manual Overcharge extension. Ship-specific ultimates await Phase 4. Aim previews do not project gravity or moving enemies. The game retains the existing automatic stale-rally assist.
 - No real-device verification, long-session memory profile, new campaign balance or complete accessibility pass. Software rendering is slow. Physical touch cancellation, simultaneous gestures and all power combinations need more coverage.
 - Save schema 2 adds a validated revision-1 city block. Valid old saves retain their ledger, unlocks and settings. Existing backup fallback remains. No new recovery UI for two unreadable copies. Export before switching hosts. Standalone file storage may be isolated.

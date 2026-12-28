@@ -1,6 +1,6 @@
-# Next development session
+# Next session — Phase 3, Arsenal
 
-1. Fetch claude/corebreaker-2-ascension. Publish each completed and tested phase to main while keeping unfinished work isolated. Use npm ci, npm test, npm run build and the browser steps in TEST_RESULTS.md. Read IMPLEMENTATION_STATUS.md and KNOWN_LIMITATIONS.md. Local Vite ?qa exposes the existing stage loader.
-2. Check iPhone drag, launch direction, perfect return frequency, Magnetar release and pause interruptions. Profile fill rate and test a true lower-resolution fallback. Regression-test charged returns with portals and moving formations.
-3. Finish Rebirth first. Extend src/skyline.ts and src/city.ts with reconstruction transitions, civilian life, transport, damage, weather and facility-specific services. Keep daily isolation and awardStage idempotency. Add safe recovery for invalid primary and backup before changing schema. Preserve the v2 storage key and test old exports.
-4. Follow DEVELOPMENT_ROADMAP.md in order. Coordinate factory, lab, hangar and orbital unlocks with equipment, evolutions and campaign work. Do not count flat bonuses as those features. Refresh test evidence, docs and the distribution after changes. Verify the Pages workflow after each phase release.
+1. Start from main after the Rebirth merge. Sync claude/corebreaker-2-ascension by fast-forward if it exists or recreate it from main. Keep unfinished changes isolated. Publish completed phases after testing and verify Pages.
+2. Read DEVELOPMENT_ROADMAP.md, GAME_DESIGN.md, KNOWN_LIMITATIONS.md, BALANCE.md and TEST_RESULTS.md. Run npm ci, npm test and npm run build. Use the Vite ?qa stage loader locally.
+3. Extend the three blueprint types in src/city.ts into the six-slot equipment system. Preserve revision 1 city parts, mount assignments, supplies, paint, rescues, existing records, run ledger and schema 2 backups during migration. Add recovery for two invalid save copies. Keep daily isolation. Fixtures live in src/city.test.ts, src/save.test.ts and qa/haven.cjs.
+4. Implement loot, pity protection, inventory, safe dismantling, enhancement, set bonuses, pilot trees and the rest of Phase 3. Test on small screens and exercise maximum builds before release.

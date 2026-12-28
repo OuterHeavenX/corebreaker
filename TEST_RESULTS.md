@@ -1,3 +1,7 @@
+# Rebirth 0.5.0 release verification
+
+100 Vitest tests passed across six files. Production build passed. The 1.21 MB Phaser chunk warning remains. Chromium touch emulation passed qa/browser.cjs at all seven viewports below, including a city purchase, offline reload, battle launch, pause, resume and offline Continue. qa/haven.cjs passed at 375×667 using a disposable high-progress save. It checks all district widths, paint, enhancement, cancellation, fitting, trade, persistence and a stage-five launch. Run it with the same setup as qa/browser.cjs. See qa/screens/haven.jpg. No physical device or hardware FPS tests.
+
 # Ascension automated verification — 2026-12-28
 
 Baseline fed4818 passed 61 actual Vitest tests and npm run build. Impact passed 68. Rebirth preview passed 92 across six files, plus npm run build (tsc, Vite, offline manifest). Vite warns about the 1.21 MB Phaser chunk (332 KB gzip). Five-core simulations activate every capsule on all 20 stages for up to 120 simulated seconds each or until termination. They check finite state, count, scoring and duplicate completion, not that every stage is winnable.

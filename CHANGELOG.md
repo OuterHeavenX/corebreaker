@@ -1,6 +1,7 @@
 # Changelog
-## 0.5.0-dev — Rebirth preview
+## 0.5.0 — Rebirth
 
+- Added district services, traffic, weather, repair animations, power, interception, lab bonuses, blueprint forging and fitting, shipment trading, paint and five sorties.
 - Added Haven, persistent alloy, ten upgradeable districts, legacy credits and offline bundle caching.
 - Added browser regression harness and 20-stage maximum core simulations.
 
