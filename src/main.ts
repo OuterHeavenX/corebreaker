@@ -1,5 +1,8 @@
 /// <reference types="vite/client" />
-import { build, awardStage, settle, fleet, operations, prepare } from './city';
+import {mount,catalog,loadout,level,salvage} from './arsenal';
+import {locker,reveal} from './locker';
+import {discardDamaged,recovery} from './save';
+import { ships,build, awardStage, settle, fleet, operations, prepare } from './city';
 import { serviceAction } from './services';
 import { cityView } from './skyline';
 import Phaser from 'phaser';
@@ -23,7 +26,13 @@ function persist() { audio.settings = progress.settings; audio.apply(); if (!sav
 function shell(content: string, gameMode = false) { app.innerHTML = `<div class="app"><header class="topbar"><div class="brand">LAST DEFENSE <small>COREBREAKER</small></div><div class="hud"><span>RANK <b>${progress.rank}</b></span><span>RESCUES <b>${progress.rescues}</b></span></div></header><main class="screen ${gameMode ? 'game' : ''}">${content}</main><footer class="footer">${VERSION_NAME} v${VERSION} · LOCAL SAVE</footer></div><div id="toast" class="toast"></div>`; }
 function toast(text: string) { const el = document.querySelector('#toast'); if (!el)
     return; el.textContent = text; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => el.classList.remove('show'), 1800); }
-function home() { closeModal(); audio.mode = 'menu'; audio.intensity = 0; game?.destroy(true); game = undefined; shell(`<section class="hero"><div class="eyebrow">THE CITY STILL HAS A HEARTBEAT</div><h1>LAST DEFENSE<span>COREBREAKER</span></h1><p class="subtitle">Drive an unstable energy core through the invasion fleet. Rescue survivors. Rebuild what remains. Every rebound is a decision.</p><div class="actions">${progress.run ? '<button class="primary" data-a="continue">CONTINUE RUN</button>' : ''}<button class="primary" data-a="new">NEW RUN</button><button data-a="city">CITY</button><button data-a="hangar">MEMORIAL</button><button data-a="how">HOW TO PLAY</button><button data-a="settings">SETTINGS</button></div>${(['campaign', 'quick', 'endless', 'daily'] as const).some(best) ? `<div class="records">${(['campaign', 'quick', 'endless', 'daily'] as const).filter(best).map(m => `<span>${MODE_NAMES[m]} <b>${fmt(best(m))}</b></span>`).join('')}</div>` : ''}</section>`); bind({ continue: () => resumeRun(), new: modeSelect, city: () => city(), hangar, how, settings }); }
+function openLocker(){
+    closeModal();
+    game?.destroy(true);game=undefined;
+    audio.mode='menu';
+    locker(progress,shell,persist,home);
+}
+function home() { closeModal(); audio.mode = 'menu'; audio.intensity = 0; game?.destroy(true); game = undefined; shell(`<section class="hero"><div class="eyebrow">THE CITY STILL HAS A HEARTBEAT</div><h1>LAST DEFENSE<span>COREBREAKER</span></h1><p class="subtitle">Drive an unstable energy core through the invasion fleet. Rescue survivors. Rebuild what remains. Every rebound is a decision.</p><div class="actions">${progress.run ? '<button class="primary" data-a="continue">CONTINUE RUN</button>' : ''}<button class="primary" data-a="new">NEW RUN</button><button data-a="arsenal">ARSENAL</button><button data-a="city">CITY</button><button data-a="hangar">MEMORIAL</button><button data-a="how">HOW TO PLAY</button><button data-a="settings">SETTINGS</button></div>${(['campaign', 'quick', 'endless', 'daily'] as const).some(best) ? `<div class="records">${(['campaign', 'quick', 'endless', 'daily'] as const).filter(best).map(m => `<span>${MODE_NAMES[m]} <b>${fmt(best(m))}</b></span>`).join('')}</div>` : ''}</section>`); bind({ arsenal:openLocker,continue: () => resumeRun(), new: modeSelect, city: () => city(), hangar, how, settings }); }
 function resumeRun() { const run = progress.run!; if(!run.elements.length) return elementPick(); if (run.phase === 'upgrade') {
     upgradeScreen();
     return;
@@ -46,16 +55,42 @@ function shipSelect(mode: RunState['mode'], sortie?:number) {
     progress.run.stage=operations[sortie][1];
 }
 prepare(progress);
+progress.run.gearShield=Math.round(loadout(progress,ship,mode==='daily').mods[5]);
+progress.run.shield=maxShield(progress.run);
 persist(); elementPick(); }); bind({ back: modeSelect }); }
 function elementPick() { shell(`<section class="panel"><div class="eyebrow">CORE CALIBRATION</div><h2>Choose an initial modifier</h2><p>You may equip a second element later. Every pairing creates an explicit synergy.</p><div class="grid">${Object.entries(ELEMENTS).map(([id, e]) => `<button class="card" data-element="${id}"><h3>${e.name}</h3><p>${e.description}</p></button>`).join('')}</div></section>`); document.querySelectorAll<HTMLElement>('[data-element]').forEach(x => x.onclick = () => { progress.run!.elements = [x.dataset.element as any]; persist(); startBattle(progress.run!); }); }
-function startBattle(run: RunState) { game?.destroy(true); shell(`<div class="game-layout"><aside class="side">MOVE<br>Drag · Mouse · A/D · Stick<br><br>LAUNCH<br>Tap · Click · Space · A<br><br>ABILITY<br>E · Shift · Button<br><br>POWER CAPSULES<br>${Object.values(POWERS).map(p => p.label).join(' · ')}</aside><div id="game" class="game-shell"></div><aside class="side">${STAGES[(run.stage - 1) % 20].objective}<br><br>${synergy(run.elements) || 'Equip two elements to activate a synergy.'}</aside></div>`, true); game = createGame('game', { progress, run, onHud: h => { const hud = document.querySelector<HTMLElement>('.hud'); if (hud && hud.dataset.last !== [Math.ceil(h.shield), h.scrap, h.stage].join()) { hud.dataset.last = [Math.ceil(h.shield), h.scrap, h.stage].join();
+function startBattle(run: RunState) {
+    run.gearShield=Math.round(loadout(progress,run.ship,run.mode==='daily').mods[5]);
+    run.shield=Math.min(maxShield(run),run.shield); game?.destroy(true); shell(`<div class="game-layout"><aside class="side">MOVE<br>Drag · Mouse · A/D · Stick<br><br>LAUNCH<br>Tap · Click · Space · A<br><br>ABILITY<br>E · Shift · Button<br><br>POWER CAPSULES<br>${Object.values(POWERS).map(p => p.label).join(' · ')}</aside><div id="game" class="game-shell"></div><aside class="side">${STAGES[(run.stage - 1) % 20].objective}<br><br>${synergy(run.elements) || 'Equip two elements to activate a synergy.'}</aside></div>`, true); game = createGame('game', { progress, run, onHud: h => { const hud = document.querySelector<HTMLElement>('.hud'); if (hud && hud.dataset.last !== [Math.ceil(h.shield), h.scrap, h.stage].join()) { hud.dataset.last = [Math.ceil(h.shield), h.scrap, h.stage].join();
         hud.innerHTML = `<span>CITY SHIELD <b>${Math.ceil(h.shield)}</b></span><span>SCRAP <b>${h.scrap}</b> · STAGE ${h.stage}</span>`; } }, toast, onPause: pause, onStageClear: stageClear, onGameOver: gameOver }); }
 function pause() { if (document.querySelector('.modal'))
     return; game?.scene.pause('battle'); modal(`<div class="eyebrow">TACTICAL PAUSE</div><h2>Action suspended</h2><p>Resume continues this battle. Returning to command restarts from the saved stage beginning.</p><div class="actions"><button class="primary" data-m="resume">RESUME</button><button data-m="settings">SETTINGS</button><button data-m="quit">RETURN TO COMMAND</button></div>`, { resume: () => { audio.unlock(); closeModal(); game?.scene.resume('battle'); }, settings: () => { closeModal(); game?.destroy(true); game = undefined; progress = load(); settings(); }, quit: () => { progress = load(); home(); } }); }
+document.addEventListener('click',event=>{
+    const button=(event.target as Element)?.closest<HTMLButtonElement>('[data-fit-now]');
+    if(!button)return;
+    const gear=progress.arsenal.items.find(g=>g.id===Number(button.dataset.fitNow));
+    const slot=Number(button.dataset.vessel);
+    if(!gear || !mount(progress.arsenal,slot,gear))return;
+    persist();
+    button.disabled=true;
+    button.textContent='Equipped · '+ships[slot];
+    button.closest('.drop')?.querySelector('details')?.remove();
+    audio.cue('ability');
+});
+let reward='';
+function recovered(){
+    const html=reward;
+    reward='';
+    return html;
+}
 function stageClear() { game?.scene.pause('battle'); audio.mode = 'menu'; const run = progress.run!; if (awardStage(progress)) {
+    const gear=salvage(progress);
+    const quality=catalog[gear.model].grade;
+    reward='<div class="'+(progress.settings.reducedMotion?'quiet':'')+'">'+reveal(progress,gear,ships.indexOf(run.ship))+'</div>';
+    audio.cue(quality===5?'mythic':quality===4?'legendary':'scrap');
     run.scrap += STAGES[(run.stage - 1) % 20].reward;
     progress.xp += 25 + run.stage * 2;
-    progress.rank = 1 + Math.floor(progress.xp / 120);
+    progress.rank = level(progress.xp);
     if (run.mode === 'campaign')
         progress.campaignBest = Math.max(progress.campaignBest, run.stage);
     if (progress.rank >= 3 && !progress.unlocks.includes('striker'))
@@ -73,9 +108,9 @@ if (run.mode === 'campaign' && run.stage >= 20) {
     shop();
 else
     upgradeScreen(); }
-function upgradeScreen() { const run = progress.run!; const opts = (run.offers ?? choices(run,0,run.mode!=='daily' && progress.city.levels[2]>=2?4:3).map(u => u.id)).map(id => UPGRADES.find(u => u.id === id)).filter((u): u is UpgradeDef => !!u); const elements = run.elements.length < 2 ? Object.entries(ELEMENTS).filter(([id]) => !run.elements.includes(id as any)) : []; modal(`<div class="eyebrow">STAGE SECURED</div><h2>Choose one upgrade</h2><p>Score ${fmt(run.score ?? 0)} · Shield ${Math.ceil(run.shield)} · Scrap ${run.scrap} · ${synergy(run.elements) || 'Single element core'}</p><div class="grid">${opts.map(u => upgradeCard(u)).join('')}${elements.map(([id, e]) => `<button class="card" data-m="element-${id}"><span class="rarity">SECOND ELEMENT</span><h3>${e.name}</h3><p>${e.description}</p><p>${synergy([...run.elements, id as any])}</p></button>`).join('')}</div>${!opts.length ? '<button data-m="supply">SUPPLY CACHE · +20 SCRAP</button>' : ''}`, { ...Object.fromEntries(opts.map(u => [`u-${u.id}`, () => { run.upgrades[u.id] = (run.upgrades[u.id] ?? 0) + 1; if (u.id === 'shield')
+function upgradeScreen() { const run = progress.run!; const opts = (run.offers ?? choices(run,0,run.mode!=='daily' && progress.city.levels[2]>=2?4:3).map(u => u.id)).map(id => UPGRADES.find(u => u.id === id)).filter((u): u is UpgradeDef => !!u); const elements = run.elements.length < 2 ? Object.entries(ELEMENTS).filter(([id]) => !run.elements.includes(id as any)) : []; modal(`<div class="eyebrow">STAGE SECURED</div>${recovered()}<h2>Choose one upgrade</h2><p>Score ${fmt(run.score ?? 0)} · Shield ${Math.ceil(run.shield)} · Scrap ${run.scrap} · ${synergy(run.elements) || 'Single element core'}</p><div class="grid">${opts.map(u => upgradeCard(u)).join('')}${elements.map(([id, e]) => `<button class="card" data-m="element-${id}"><span class="rarity">SECOND ELEMENT</span><h3>${e.name}</h3><p>${e.description}</p><p>${synergy([...run.elements, id as any])}</p></button>`).join('')}</div>${!opts.length ? '<button data-m="supply">SUPPLY CACHE · +20 SCRAP</button>' : ''}`, { ...Object.fromEntries(opts.map(u => [`u-${u.id}`, () => { run.upgrades[u.id] = (run.upgrades[u.id] ?? 0) + 1; if (u.id === 'shield')
             run.shield += 10; audio.cue('ability'); nextStage(); }])), ...Object.fromEntries(elements.map(([id]) => [`element-${id}`, () => { run.elements.push(id as any); audio.cue('ability'); nextStage(); }])), supply: () => { run.scrap += 20; nextStage(); } }); }
-function shop() { const run = progress.run!, repairCost = Math.ceil(40 * (1 - .2 * (run.upgrades.repair ?? 0))), reroll = 15 + 15 * (run.shopRerolls ?? 0); const offers = (run.offers ?? []).map(id => UPGRADES.find(u => u.id === id)).filter((u): u is UpgradeDef => !!u); modal(`<div class="eyebrow">CARRIER DOWN · FIELD DEPOT</div><h2>Refit before the next region</h2><p>SCRAP ${run.scrap} · SHIELD ${Math.ceil(run.shield)}/${maxShield(run)}</p><div class="grid"><button class="card" data-m="repair" ${run.scrap < repairCost || run.shield >= maxShield(run) ? 'disabled' : ''}><h3>Repair +35</h3><p>${repairCost} scrap · capped at maximum shield</p></button><button class="card" data-m="kit" ${run.scrap < 30 || run.consumable ? 'disabled' : ''}><h3>Portable repair kit</h3><p>30 scrap · activate in battle for +25 shield. Carry one.</p></button>${!run.shopBought ? offers.map(u => `<button class="card r-${u.rarity}" data-m="buy-${u.id}" ${run.scrap < 60 ? 'disabled' : ''}><span class="rarity">${u.rarity} · 60 SCRAP</span><h3>${u.name}</h3><p>${u.description}</p></button>`).join('') : '<p>Upgrade purchased.</p>'}</div><div class="actions"><button data-m="reroll" ${run.scrap < reroll || run.shopBought ? 'disabled' : ''}>REROLL · ${reroll}</button><button class="primary" data-m="continue">DEPLOY STAGE ${run.stage + 1}</button><button data-m="home">SAVE & COMMAND</button></div>`, { repair: () => { if (buy(run, 'repair')) {
+function shop() { const run = progress.run!, repairCost = Math.ceil(40 * (1 - .2 * (run.upgrades.repair ?? 0))), reroll = 15 + 15 * (run.shopRerolls ?? 0); const offers = (run.offers ?? []).map(id => UPGRADES.find(u => u.id === id)).filter((u): u is UpgradeDef => !!u); modal(`<div class="eyebrow">CARRIER DOWN · FIELD DEPOT</div>${recovered()}<h2>Refit before the next region</h2><p>SCRAP ${run.scrap} · SHIELD ${Math.ceil(run.shield)}/${maxShield(run)}</p><div class="grid"><button class="card" data-m="repair" ${run.scrap < repairCost || run.shield >= maxShield(run) ? 'disabled' : ''}><h3>Repair +35</h3><p>${repairCost} scrap · capped at maximum shield</p></button><button class="card" data-m="kit" ${run.scrap < 30 || run.consumable ? 'disabled' : ''}><h3>Portable repair kit</h3><p>30 scrap · activate in battle for +25 shield. Carry one.</p></button>${!run.shopBought ? offers.map(u => `<button class="card r-${u.rarity}" data-m="buy-${u.id}" ${run.scrap < 60 ? 'disabled' : ''}><span class="rarity">${u.rarity} · 60 SCRAP</span><h3>${u.name}</h3><p>${u.description}</p></button>`).join('') : '<p>Upgrade purchased.</p>'}</div><div class="actions"><button data-m="reroll" ${run.scrap < reroll || run.shopBought ? 'disabled' : ''}>REROLL · ${reroll}</button><button class="primary" data-m="continue">DEPLOY STAGE ${run.stage + 1}</button><button data-m="home">SAVE & COMMAND</button></div>`, { repair: () => { if (buy(run, 'repair')) {
         persist();
         audio.cue('rescue');
     } shop(); }, kit: () => { if (buy(run, 'consumable'))
@@ -102,11 +137,11 @@ function results(title: string) {
         progress.records[key] = score;
     settle(progress, run.rescued ?? 0);
     progress.xp += Math.floor(run.stage * 8 + (run.rescued ?? 0) * 2);
-    progress.rank = 1 + Math.floor(progress.xp / 120);
+    progress.rank = level(progress.xp);
     progress.run = undefined;
     persist();
-    shell(`<section class="panel"><div class="eyebrow">AFTER-ACTION REPORT · ${MODE_NAMES[run.mode]}</div><h2>${title}</h2><div class="scoreline ${record ? 'record' : ''}"><span>${record ? 'NEW RECORD' : 'SCORE'}</span><b>${fmt(score)}</b><small>${record ? (previous ? `PREVIOUS BEST ${fmt(previous)}` : 'FIRST RECORDED RUN') : `BEST ${fmt(previous)}`}</small></div><div class="grid stats"><div class="card"><h3>STAGE</h3><p>${run.stage}</p></div><div class="card"><h3>SERVICE XP</h3><p>${progress.xp} · RANK ${progress.rank}</p></div><div class="card"><h3>RESCUED THIS RUN</h3><p>${run.rescued ?? 0}</p></div></div><div class="actions" style="margin-top:16px"><button class="primary" data-a="again">RUN IT BACK</button><button data-a="city">CITY · ${progress.city.funds} ALLOY</button><button data-a="home">RETURN TO COMMAND</button></div></section>`);
-    bind({ home, city:()=>city(), again: () => shipSelect(run.mode, run.operation?operations.findIndex(op=>op[1]===run.stage):undefined) });
+    shell(`<section class="panel"><div class="eyebrow">AFTER-ACTION REPORT · ${MODE_NAMES[run.mode]}</div><h2>${title}</h2>${recovered()}<div class="scoreline ${record ? 'record' : ''}"><span>${record ? 'NEW RECORD' : 'SCORE'}</span><b>${fmt(score)}</b><small>${record ? (previous ? `PREVIOUS BEST ${fmt(previous)}` : 'FIRST RECORDED RUN') : `BEST ${fmt(previous)}`}</small></div><div class="grid stats"><div class="card"><h3>STAGE</h3><p>${run.stage}</p></div><div class="card"><h3>SERVICE XP</h3><p>${progress.xp} · RANK ${progress.rank}</p></div><div class="card"><h3>RESCUED THIS RUN</h3><p>${run.rescued ?? 0}</p></div></div><div class="actions" style="margin-top:16px"><button class="primary" data-a="again">RUN IT BACK</button><button data-a="arsenal">ARSENAL</button><button data-a="city">CITY · ${progress.city.funds} ALLOY</button><button data-a="home">RETURN TO COMMAND</button></div></section>`);
+    bind({ home, arsenal:openLocker,city:()=>city(), again: () => shipSelect(run.mode, run.operation?operations.findIndex(op=>op[1]===run.stage):undefined) });
 }
 function ending() { progress.campaignBest = 20; if (!progress.unlocks.includes('endless'))
     progress.unlocks.push('endless'); persist(); results('CITADEL PRIME DESTROYED'); }
@@ -183,6 +218,18 @@ document.addEventListener('keydown', () => audio.unlock());
 document.addEventListener('visibilitychange', () => { if (document.hidden)
     audio.suspend(); });
 home();
+if(recovery==='backup')toast('RECOVERED PREVIOUS VALID SAVE');
+if(recovery==='damaged'){
+    modal('<h2>Save needs recovery</h2><p>Neither copy could be read. Import an export or explicitly start over.</p><input type="file" accept=".json" id="recover"><button data-m="clear">START OVER</button>',{
+        clear:()=>{if(confirm('Delete both damaged copies permanently?')){discardDamaged();progress=fresh();persist();home();}}
+    });
+    const input=document.querySelector<HTMLInputElement>('#recover')!;
+    input.onchange=async()=>{
+        if(!input.files?.length)return;
+        try{progress=importSave(await input.files[0].text());home();}
+        catch{alert('Invalid save. Both local copies were kept.');}
+    };
+}
 if ((import.meta as any).env.DEV && new URLSearchParams(location.search).has('qa'))
     import('./dev').then(({ mount }) => mount(() => game?.scene.getScene('battle') as any, (stage, build) => { closeModal(); progress.run = newRun('campaign', 'guardian', 42); progress.run.stage = stage; progress.run.scrap = 200; progress.run.elements = build ? ['fire', 'lightning'] : ['ice']; if (build)
         progress.run.upgrades = { multiball: 1, damage: 2, charge: 1, wide: 2 }; persist(); startBattle(progress.run); }));
