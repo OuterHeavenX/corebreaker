@@ -2,6 +2,10 @@
 
 Original portrait-first paddle defense game built with TypeScript, Phaser 3, and Vite.
 
+## Evolution 0.7.0
+
+Open Evolution to track recipes and customize the fleet. For a first discovery, choose Fire, add Lightning after stage one and accept Plasma Storm after the second clear. At full Surge, use Ultimate while the core is in play. See GAME_DESIGN.md for the six ship powers.
+
 ## Run
 
 Requires Node 20.19+ or 22.12+.
