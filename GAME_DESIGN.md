@@ -22,3 +22,10 @@ Favorites and locks prevent dismantling. Lock also prevents rerolls. Bulk action
 Open Evolution on the title screen to track one recipe or change each unlocked ship’s finish in Fleet mastery. Tracking can add a required upgrade to the draft. Pick elements manually. Try Fire and Lightning for Plasma Storm. From the second clear onward, completing a recipe opens synthesis after the normal reward. Defer to reconsider on a later clear. The discovery log survives defeat while active powers end with the run.
 
 Launch the core, then press Ultimate when Surge fills. Guardian covers the floor, Striker bombards marked targets, Magnetar suppresses fire, Phantom reflects with two extra wings, Titan enlarges the core and Engineer deploys support fire and repairs. The regular ability remains separate.
+
+## Titans
+New Run → Titan Hunt opens standalone fights with temporary upgrades. Launch skips the entrance. Break lower locks to expose the reactor. Destroy side guns to reduce pressure. Thin amber lines preview incoming salvos. The segmented bar switches from lock health to reactor health when the last lock breaks.
+
+Siege Carrier sends fighters that partially shield its exposed reactor. Hit the bright coolant drums on Furnace Engine. Coil Serpent uses a traveling wave with breakaway interceptors. Citadel Prime opens its wings and brings in shields. Leviathan sweeps the arena with a broad fan. Hollow Swarm hatches pods. Warden bends core paths above midfield. The Ascendant alternates fan widths. Picket Lance has one lock, Red Tribunal has twin-shot guns, and defeating both Red Tribunal and The Ascendant reveals Null Choir.
+
+Each boss has a signature seal. A victory adds its stat to the regular item roll in the same reward transaction. Saved hunts restart at the beginning of the fight. They never advance campaign progress.

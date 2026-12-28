@@ -77,6 +77,7 @@ export interface RunState {
     seed: number;
     claimed: string[];
     operation?: boolean;
+    titan?: number;
     gearShield?: number;
     evolved?:number[];
     phase?: 'evolve' | 'battle' | 'upgrade' | 'shop';

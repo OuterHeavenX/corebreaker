@@ -1,3 +1,11 @@
+# Titans 0.8.0 verification
+
+- 181 Vitest checks passed in eight files. The release build passed TypeScript, Vite and offline generation. Phaser still emits the vendor size warning (1.21 MB). The application JS is 146.30 kB before gzip.
+- The deterministic 120 Hz Guardian bot with Fire, loan equipment and no permanent progression cleared all eleven standalone fights with seed 42. Simulation times were about 36–80 seconds. Initial lower-powered trials lost three fights. These samples are regression checks, not human win rates.
+- Separate five-core tests check protection, phase changes, projectile bounds, single settlement, signatures and save import for each encounter. They inject damage to isolate phase transitions.
+- Chromium with touch emulation passed qa/browser.cjs at the seven sizes below including offline Continue. Run qa/titans.cjs against the same dist mount with CHROME and SHOTS set. It enters through the Hunt menu, verifies the hidden slot, seeds each saved target including the secret, resumes and launches on a 375×667 viewport. See qa/screens/titans.jpg. The first screenshot pass exposed a Serpent overlap with the HUD. Its movement is now lower.
+- No physical iPhone, Android, Steam Deck, controller, speaker or sustained frame-rate measurements.
+
 # Evolution 0.7.0 verification
 
 - npm test passed 159 checks in eight files, up from 116. Coverage includes recipe eligibility, discovery, boss interactions, six ultimates, mastery and old mounts. npm run build passed. Phaser retains its 1.21 MB chunk warning.

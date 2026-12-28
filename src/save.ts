@@ -1,3 +1,4 @@
+import {titans} from './titans';
 import {validFlight} from './evolution';
 import {ships} from './city';
 import {armory,validArsenal} from './arsenal';
@@ -20,6 +21,7 @@ export function validate(x: unknown): x is Progress { if (!x || typeof x !== 'ob
 } if (p.run) {
     const r = p.run;
     if(r.gearShield!==undefined&&(!finite(r.gearShield)||r.gearShield>35))return false;
+    if(r.titan!==undefined&&(!r.operation||!Number.isInteger(r.titan)||titans[r.titan]?.[4]!==r.stage))return false;
     if(r.operation!==undefined && (r.operation!==true || r.mode!=='quick' || ![3,5,10,15,20].includes(r.stage)))return false;
     if(r.rescued!==undefined && (!Number.isSafeInteger(r.rescued)||r.rescued<0))return false;
     if (!ships.includes(r.ship) || !['campaign', 'quick', 'daily', 'endless'].includes(r.mode) || !Number.isInteger(r.stage) || r.stage < 1 || !finite(r.shield) || !finite(r.scrap) || !finite(r.seed) || !Array.isArray(r.claimed) || !Array.isArray(r.elements) || r.elements.length > 2 || new Set(r.elements).size !== r.elements.length || r.elements.some((e: string) => !['fire', 'ice', 'lightning', 'kinetic'].includes(e)) || !r.upgrades || typeof r.upgrades !== 'object')

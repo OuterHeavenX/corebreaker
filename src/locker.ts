@@ -1,3 +1,4 @@
+import {signature} from './titans';
 import {
   attributes,
   catalog,
@@ -62,7 +63,7 @@ export function art(g: Gear) {
 function desc(g: Gear) {
   const t = catalog[g.model];
   return `<div class="spec" style="--metal:${tint[t.grade]}">${art(g)}<div><small>${grades[t.grade]} · LV ${g.level} · +${g.plus}</small>
-    <h3>${t.name}</h3>${families[t.set]} / ${slots[t.slot]}</div></div>
+    <h3>${g.seal===undefined?'':signature(g.seal)+' · '}${t.name}</h3>${families[t.set]} / ${slots[t.slot]}</div></div>
     ${attributes(g)
       .map(({ key, amount }) => `<div class="stat">${stats[key]} <b>+${amount}${units(key)}</b></div>`)
       .join('')}
@@ -88,7 +89,7 @@ export function reveal(p: Progress, g: Gear, ship: number) {
     old = p.arsenal.items.find((x) => x.id === p.arsenal.mounts[ship][t.slot]);
   return `<div class="drop grade${t.grade}" style="--metal:${tint[t.grade]}">
     <small>SALVAGE · +${p.run!.stage % 5 === 0 ? 6 : 2} SHARDS</small>
-    <details><summary>${art(g)}<span>${grades[t.grade]} · LV ${g.level}<b>${t.name}</b>${slots[t.slot]}</span><small>INFO ＋</small></summary>
+    <details><summary>${art(g)}<span>${grades[t.grade]} · LV ${g.level}<b>${g.seal===undefined?'':signature(g.seal)+' · '}${t.name}</b>${slots[t.slot]}</span><small>INFO ＋</small></summary>
     ${desc(g)}<em>${t.story}</em>${comparison(p, ship, g)}
     <p>${old ? 'Replaces ' + catalog[old.model].name + ' · Old gear stays in inventory' : 'Empty mount'}</p></details>
     <button data-fit-now="${g.id}" data-vessel="${ship}">Equip on ${ships[ship]}</button></div>`;
@@ -142,7 +143,7 @@ export function locker(p: Progress, screen: Display, save: () => void, back: () 
                   const t = catalog[g.model];
                   return btn(
                     'item:' + g.id,
-                    `<div style="color:${tint[t.grade]}">${art(g)}<small>${grades[t.grade]} · ${g.level}</small>${t.name} +${g.plus}</div><small>${row.includes(g.id) ? 'FITTED' : equipped(a, g.id) ? 'IN USE' : ''}${g.lock ? ' ◆' : ''}${g.star ? ' ★' : ''}</small>`,
+                    `<div style="color:${tint[t.grade]}">${art(g)}<small>${grades[t.grade]} · ${g.level}</small>${g.seal===undefined?'':signature(g.seal)+' · '}${t.name} +${g.plus}</div><small>${row.includes(g.id) ? 'FITTED' : equipped(a, g.id) ? 'IN USE' : ''}${g.lock ? ' ◆' : ''}${g.star ? ' ★' : ''}</small>`,
                   );
                 })
                 .join('') || '<p>No matching gear.</p>'

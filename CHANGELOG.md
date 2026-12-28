@@ -1,4 +1,10 @@
 # Changelog
+## 0.8.0 — Titans
+
+- Added Titan Hunt to New Run. Choose a single fight, including the new miniboss and elite, or discover a secret signal.
+- Rebuilt campaign bosses with animated hulls, moving weak points, segmented health, three combat phases, attack previews and individual musical motifs.
+- Boss salvage now carries an extra stat identified by its seal. Existing inventory stays intact.
+
 ## 0.7.0 — Evolution
 
 - Track and discover 16 recipes. Accept or defer synthesis after securing the normal reward.

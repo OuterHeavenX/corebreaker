@@ -18,3 +18,8 @@
 
 ## Evolution
 Phantom, Titan and Engineer unlock at pilot ranks 7, 9 and 11. Each three credited clears on a hull grant +1% direct damage and +1 starting Surge, capped at ten ranks. Daily ignores these bonuses and tracked offers. Each run allows two evolutions and at most one choice per clear. Secondary damage bypasses the direct impact handler. Gravity fields and beam visuals each reuse a single slot per battle. Human win rates remain unmeasured.
+
+## Titans
+Each hunt lends Reactive Plating III, Capacitor Paddle I and Core Compression II (IV for stage-20 contracts). Normal campaign loadouts stay unchanged. Hunts have no stage-based participation XP. Claiming a victory grants standard boss loot with one additional attribute. The miniboss is a faster route to boss rewards and needs economy feedback.
+
+Boss locks protect the reactor from secondary effects. Final phase begins at 45% remaining reactor health. At most 33 hostile shots can be live. Escort waves check occupied lanes and retire dead escorts. The Warden and Choir apply pull only above y=410, leaving final returns under manual control.

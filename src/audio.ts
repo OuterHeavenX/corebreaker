@@ -1,3 +1,4 @@
+import {motifs} from './titans';
 import type { Settings } from './types';
 type Cue = 'legendary' | 'mythic' | 'perfect' | 'paddle' | 'hit' | 'armor' | 'fire' | 'ice' | 'lightning' | 'rescue' | 'scrap' | 'damage' | 'ability' | 'phase' | 'victory' | 'defeat' | 'launch' | 'power' | 'combo' | 'clang' | 'bolt' | 'portal' | 'wall' | 'boom' | 'bigboom';
 /** Original, bounded Web Audio score. No downloads; starts only after a gesture. */
@@ -12,6 +13,7 @@ class Soundtrack {
     settings?: Settings;
     mode: 'menu' | 'battle' | 'boss' | 'silent' = 'menu';
     region = 0;
+    titan=0; phase=1;
     /** 0..1, driven by the live combo: adds hats and a doubled arpeggio to the battle score. */
     intensity = 0;
     private noiseBuffer?: AudioBuffer;
@@ -76,7 +78,7 @@ class Soundtrack {
                 return;
             this.lastBoom = now;
             this.noise(big ? .7 : .2, big ? .9 : .5, big ? 3200 : 2600, big ? 60 : 180);
-            this.tone(big ? 75 : 130, big ? .5 : .14, big ? .9 : .5, b, 'sine', 0, big ? 28 : 45);
+            this.tone((big ? 75 : 130)*pitch, big ? .5 : .14, big ? .9 : .5, b, 'sine', 0, big ? 28 : 45);
             return;
         }
         if (['hit', 'armor', 'paddle', 'bolt', 'clang'].includes(name) && now - this.last < (name === 'bolt' ? .09 : .025))
@@ -87,11 +89,12 @@ class Soundtrack {
     }
     private tick() { if (!this.ctx || this.ctx.state !== 'running' || !this.music || document.hidden || this.mode === 'silent')
         return; this.apply(); const s = this.step++, boss = this.mode === 'boss', menu = this.mode === 'menu', roots = [130.81, 103.83, 155.56, 116.54], root = roots[(Math.floor(s / 32) + this.region) % 4]; if (s % 8 === 0)
-        this.tone(root / 2, 1.1, .35, this.music, 'triangle'); if (s % (menu ? 4 : 2) === 0) {
-        const scale = [0, 7, 12, 15, 19, 12, 7, 3];
-        this.tone(root * 2 ** (scale[s % 8] / 12), menu ? .55 : .24, .12, this.music, 'sine');
+        this.tone(root / 2, 1.1, .35, this.music, 'triangle'); if (s % (menu ? 4 : boss&&this.phase===3?1:2) === 0) {
+        const scale = boss?motifs[this.titan]:[0, 7, 12, 15, 19, 12, 7, 3];
+        const semitones=scale[(s+(boss?this.phase-1:0)) % 8]+(boss?this.titan%5-3:0);
+        this.tone(root * 2 ** (semitones / 12), menu ? .55 : .24, .12, this.music, 'sine');
     } ; if (!menu && s % 4 === 0)
-        this.tone(boss ? 110 : 80, .12, .45, this.music, 'sine', 0, 35); if (boss && s % 2 === 1)
+        this.tone(boss ? 82+this.phase*11+this.titan*3 : 80, .12, .45, this.music, 'sine', 0, 35); if (boss && s % 2 === 1)
         this.tone(1900, .035, .035, this.music, 'square'); if (!menu && this.intensity > .5) {
         if (s % 2 === 1)
             this.tone(5200, .03, .03 + .03 * this.intensity, this.music, 'square');
