@@ -217,6 +217,9 @@ export class BattleScene extends Phaser.Scene {
     }
 
     u(id: string) { return rank(this.host.run, id); }
+    district(index: number) {
+        return this.host.run.mode === 'daily' ? 0 : this.host.progress.city.levels[index];
+    }
     get opts() { return this.host.progress.settings; }
     get baseSpeed() { return this.opts.assistSpeed ? 285 : 350; }
 
@@ -454,7 +457,7 @@ export class BattleScene extends Phaser.Scene {
         audio.unlock();
         if (this.done || this.clock < this.abilityReady)
             return;
-        this.abilityReady = this.clock + 18 * (1 - .15 * this.u('cooldown'));
+        this.abilityReady = this.clock + 18 * (1 - .15 * this.u('cooldown')) * (1 - .03 * this.district(4));
         const ship = this.host.run.ship;
         this.abilityUntil = this.clock + (ship === 'striker' ? 8 + 2 * this.u('overdrive') : 6);
         if (ship === 'magnetar') {
@@ -598,7 +601,7 @@ export class BattleScene extends Phaser.Scene {
         }
         this.lastProgress = this.clock;
         const out = impact(e, this.host.run, this.clock, b.charged, b.precision, this.rng.next());
-        let damage = out.damage;
+        let damage = out.damage * (this.host.run.elements.length ? 1 + .02 * this.district(2) : 1);
         if (this.host.run.ship === 'striker' && this.clock < this.abilityUntil) {
             damage *= 2;
             e.armor = Math.max(0, e.armor - 1);
@@ -873,7 +876,7 @@ export class BattleScene extends Phaser.Scene {
         this.clock += dt;
         if (this.done)
             return;
-        const speed = SHIPS.find(s => s.id === this.host.run.ship)!.speed * (1 + .1 * this.u('speed'));
+        const speed = SHIPS.find(s => s.id === this.host.run.ship)!.speed * (1 + .1 * this.u('speed') + .02 * this.district(6));
         let axis = (this.keys.D.isDown || this.keys.RIGHT.isDown ? 1 : 0) - (this.keys.A.isDown || this.keys.LEFT.isDown ? 1 : 0);
         const pad = this.input.gamepad?.getPad(0);
         if (pad) {
@@ -944,7 +947,7 @@ export class BattleScene extends Phaser.Scene {
         for (const d of [...this.drops]) {
             const collecting = !!this.collectUntil;
             d.y += dt * (collecting ? 260 : d.kind === 'power' ? 120 : 100);
-            const radius = 35 * this.u('magnet') + (this.host.run.ship === 'magnetar' ? 55 : 0);
+            const radius = 6 * this.district(8) + 35 * this.u('magnet') + (this.host.run.ship === 'magnetar' ? 55 : 0);
             if (collecting)
                 d.x += Math.sign(this.paddle.x - d.x) * Math.min(Math.abs(this.paddle.x - d.x), 320 * dt);
             else if (d.y > 470 && Math.abs(d.x - this.paddle.x) < radius + half)
@@ -961,7 +964,7 @@ export class BattleScene extends Phaser.Scene {
                 else if (d.kind === 'power' && d.power)
                     this.applyPower(d.power);
                 else {
-                    this.scrap += Math.round(8 * (1 + .2 * this.u('scrap')));
+                    this.scrap += this.district(3) + Math.round(8 * (1 + .2 * this.u('scrap')));
                     this.addScore(20);
                     audio.cue('scrap');
                 }
@@ -996,7 +999,7 @@ export class BattleScene extends Phaser.Scene {
                     this.host.toast('PHASE JACKET BLOCKED HIT');
                 }
                 else
-                    this.damage(6, 'PADDLE HIT');
+                    this.damage(6 - this.district(5), 'PADDLE HIT');
                 b.y = 800;
             }
             else if (b.y > PY - 20 && b.y < PY + 20 && Math.abs(b.x - this.paddle.x) < half + 35 && this.u('slowmo') && this.clock > this.slowReady) {
@@ -1032,7 +1035,7 @@ export class BattleScene extends Phaser.Scene {
         if (this.collectUntil && (this.clock >= this.collectUntil || (!this.drops.length && this.clock - this.collectStart > 1.3))) {
             this.done = true;
             this.addScore(Math.round(this.shield) * 3, false);
-            this.shield = Math.min(maxShield(this.host.run), this.shield + 10); // field repairs between sectors
+            this.shield = Math.min(maxShield(this.host.run), this.shield + 10 + 2 * this.district(1)); // field repairs between sectors
             this.sync();
             this.host.onStageClear();
         }

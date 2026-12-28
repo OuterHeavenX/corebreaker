@@ -48,6 +48,7 @@ export interface Settings {
     crisp?: boolean;
 }
 export interface Progress {
+    city: import("./city").City;
     version: 2;
     xp: number;
     rank: number;

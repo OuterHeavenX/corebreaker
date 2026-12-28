@@ -1,11 +1,12 @@
+import { foundation, validCity } from "./city";
 import type { Progress, RunState, Settings } from './types';
 import { UPGRADES } from './data';
 const KEY = 'corebreaker.save.v2', BACKUP = 'corebreaker.save.backup';
 export const defaults: Settings = { music: .55, sfx: .7, shake: .35, reducedMotion: false, highContrast: false, largeCore: false, touchSensitivity: 1, directTouch: false, leftHanded: false, assistSpeed: false, assistWidth: false, assistBullets: false, crisp: true };
-export const fresh = (): Progress => ({ version: 2, xp: 0, rank: 1, rescues: 0, campaignBest: 0, unlocks: ['guardian'], tutorials: [], settings: { ...defaults }, records: {}, selectedShip: 'guardian' });
+export const fresh = (): Progress => ({ city: foundation(), version: 2, xp: 0, rank: 1, rescues: 0, campaignBest: 0, unlocks: ['guardian'], tutorials: [], settings: { ...defaults }, records: {}, selectedShip: 'guardian' });
 export function validate(x: unknown): x is Progress { if (!x || typeof x !== 'object')
     return false; const p = x as any; const finite = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n >= 0; if (![1, 2].includes(p.version) || !finite(p.xp) || !finite(p.rank) || !Array.isArray(p.unlocks))
-    return false; if (p.records !== undefined && (!p.records || typeof p.records !== 'object' || Object.values(p.records).some(n => !finite(n))))
+    return false; if (p.city !== undefined && !validCity(p.city)) return false; if (p.records !== undefined && (!p.records || typeof p.records !== 'object' || Object.values(p.records).some(n => !finite(n))))
     return false; if (p.settings) {
     for (const [key, value] of Object.entries(p.settings)) {
         const d = (defaults as any)[key];
@@ -32,7 +33,7 @@ function migrate(p: any): Progress { if (p.version === 1) {
     p.version = 2;
     p.records ??= {};
     p.selectedShip ??= 'guardian';
-} return { ...fresh(), ...p, settings: { ...defaults, ...p.settings } }; }
+} return { ...fresh(), ...p, city: p.city ?? foundation(p.rescues), settings: { ...defaults, ...p.settings } }; }
 export function load(): Progress { for (const key of [KEY, BACKUP]) {
     try {
         const raw = localStorage.getItem(key);

@@ -1,3 +1,5 @@
+import { build, awardStage, settle } from './city';
+import { cityView } from './skyline';
 import Phaser from 'phaser';
 import './style.css';
 import './mobile.css';
@@ -19,7 +21,7 @@ function persist() { audio.settings = progress.settings; audio.apply(); if (!sav
 function shell(content: string, gameMode = false) { app.innerHTML = `<div class="app"><header class="topbar"><div class="brand">LAST DEFENSE <small>COREBREAKER</small></div><div class="hud"><span>RANK <b>${progress.rank}</b></span><span>RESCUES <b>${progress.rescues}</b></span></div></header><main class="screen ${gameMode ? 'game' : ''}">${content}</main><footer class="footer">${VERSION_NAME} v${VERSION} · LOCAL SAVE</footer></div><div id="toast" class="toast"></div>`; }
 function toast(text: string) { const el = document.querySelector('#toast'); if (!el)
     return; el.textContent = text; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => el.classList.remove('show'), 1800); }
-function home() { closeModal(); audio.mode = 'menu'; audio.intensity = 0; game?.destroy(true); game = undefined; shell(`<section class="hero"><div class="eyebrow">THE CITY STILL HAS A HEARTBEAT</div><h1>LAST DEFENSE<span>COREBREAKER</span></h1><p class="subtitle">Drive an unstable energy core through the invasion fleet. Rescue survivors. Rebuild what remains. Every rebound is a decision.</p><div class="actions">${progress.run ? '<button class="primary" data-a="continue">CONTINUE RUN</button>' : ''}<button class="primary" data-a="new">NEW RUN</button><button data-a="hangar">HANGAR</button><button data-a="how">HOW TO PLAY</button><button data-a="settings">SETTINGS</button></div>${(['campaign', 'quick', 'endless', 'daily'] as const).some(best) ? `<div class="records">${(['campaign', 'quick', 'endless', 'daily'] as const).filter(best).map(m => `<span>${MODE_NAMES[m]} <b>${fmt(best(m))}</b></span>`).join('')}</div>` : ''}</section>`); bind({ continue: () => resumeRun(), new: modeSelect, hangar, how, settings }); }
+function home() { closeModal(); audio.mode = 'menu'; audio.intensity = 0; game?.destroy(true); game = undefined; shell(`<section class="hero"><div class="eyebrow">THE CITY STILL HAS A HEARTBEAT</div><h1>LAST DEFENSE<span>COREBREAKER</span></h1><p class="subtitle">Drive an unstable energy core through the invasion fleet. Rescue survivors. Rebuild what remains. Every rebound is a decision.</p><div class="actions">${progress.run ? '<button class="primary" data-a="continue">CONTINUE RUN</button>' : ''}<button class="primary" data-a="new">NEW RUN</button><button data-a="city">CITY</button><button data-a="hangar">MEMORIAL</button><button data-a="how">HOW TO PLAY</button><button data-a="settings">SETTINGS</button></div>${(['campaign', 'quick', 'endless', 'daily'] as const).some(best) ? `<div class="records">${(['campaign', 'quick', 'endless', 'daily'] as const).filter(best).map(m => `<span>${MODE_NAMES[m]} <b>${fmt(best(m))}</b></span>`).join('')}</div>` : ''}</section>`); bind({ continue: () => resumeRun(), new: modeSelect, city: () => city(), hangar, how, settings }); }
 function resumeRun() { const run = progress.run!; if (run.phase === 'upgrade') {
     upgradeScreen();
     return;
@@ -41,8 +43,7 @@ function startBattle(run: RunState) { game?.destroy(true); shell(`<div class="ga
         hud.innerHTML = `<span>CITY SHIELD <b>${Math.ceil(h.shield)}</b></span><span>SCRAP <b>${h.scrap}</b> · STAGE ${h.stage}</span>`; } }, toast, onPause: pause, onStageClear: stageClear, onGameOver: gameOver }); }
 function pause() { if (document.querySelector('.modal'))
     return; game?.scene.pause('battle'); modal(`<div class="eyebrow">TACTICAL PAUSE</div><h2>Action suspended</h2><p>Resume continues this battle. Returning to command restarts from the saved stage beginning.</p><div class="actions"><button class="primary" data-m="resume">RESUME</button><button data-m="settings">SETTINGS</button><button data-m="quit">RETURN TO COMMAND</button></div>`, { resume: () => { audio.unlock(); closeModal(); game?.scene.resume('battle'); }, settings: () => { closeModal(); game?.destroy(true); game = undefined; progress = load(); settings(); }, quit: () => { progress = load(); home(); } }); }
-function stageClear() { game?.scene.pause('battle'); audio.mode = 'menu'; const run = progress.run!; const key = `${run.mode}:${run.stage}`; if (!run.claimed.includes(key)) {
-    run.claimed.push(key);
+function stageClear() { game?.scene.pause('battle'); audio.mode = 'menu'; const run = progress.run!; if (awardStage(progress)) {
     run.scrap += STAGES[(run.stage - 1) % 20].reward;
     progress.xp += 25 + run.stage * 2;
     progress.rank = 1 + Math.floor(progress.xp / 120);
@@ -89,7 +90,7 @@ function results(title: string) {
     const run = progress.run!, score = run.score ?? 0, key = `score:${run.mode}`, previous = progress.records[key] ?? 0, record = score > previous;
     if (record)
         progress.records[key] = score;
-    progress.rescues += run.rescued ?? 0;
+    settle(progress, run.rescued ?? 0);
     progress.xp += Math.floor(run.stage * 8 + (run.rescued ?? 0) * 2);
     progress.rank = 1 + Math.floor(progress.xp / 120);
     progress.run = undefined;
@@ -101,7 +102,22 @@ function ending() { progress.campaignBest = 20; if (!progress.unlocks.includes('
     progress.unlocks.push('endless'); persist(); results('CITADEL PRIME DESTROYED'); }
 function modal(html: string, actions: Record<string, () => void>) { closeModal(); document.body.insertAdjacentHTML('beforeend', `<div class="modal"><section class="panel">${html}</section></div>`); document.querySelectorAll<HTMLElement>('[data-m]').forEach(x => x.onclick = () => actions[x.dataset.m!]?.()); }
 function closeModal() { document.querySelector('.modal')?.remove(); }
-function hangar() { shell(`<section class="panel"><div class="eyebrow">PERMANENT PROGRESSION</div><h2>City restoration</h2><p>Pilot Rank ${progress.rank} · Service XP ${progress.xp} · Total rescues ${progress.rescues}</p><div class="grid">${['Residential lights', 'Transit station', 'Field hospital', 'Defense tower', 'Memorial garden'].map((x, i) => `<div class="card ${progress.rescues < (i + 1) * 5 ? 'locked' : ''}"><h3>${x}</h3><p>${progress.rescues >= (i + 1) * 5 ? 'RESTORED' : `${(i + 1) * 5 - progress.rescues} more rescues required`}</p></div>`).join('')}</div><p><button data-a="back">BACK</button></p></section>`); bind({ back: home }); }
+function city(site = 0) {
+    shell(cityView(progress,site));
+    bind({
+        back: home,
+        fight: () => progress.run ? resumeRun() : modeSelect(),
+        build: () => {
+            if (!build(progress.city,site)) return;
+            persist();
+            city(site);
+            audio.cue('victory');
+        }
+    });
+    document.querySelectorAll<HTMLButtonElement>('[data-site]').forEach(button =>
+        button.onclick = () => city(Number(button.dataset.site)));
+}
+function hangar() { shell(`<section class="panel"><div class="eyebrow">PERMANENT PROGRESSION</div><h2>Rescue milestones</h2><p>Pilot Rank ${progress.rank} · Service XP ${progress.xp} · Total rescues ${progress.rescues}</p><div class="grid">${['Residential lights', 'Transit station', 'Field hospital', 'Defense tower', 'Memorial garden'].map((x, i) => `<div class="card ${progress.rescues < (i + 1) * 5 ? 'locked' : ''}"><h3>${x}</h3><p>${progress.rescues >= (i + 1) * 5 ? 'RESTORED' : `${(i + 1) * 5 - progress.rescues} more rescues required`}</p></div>`).join('')}</div><p><button data-a="back">BACK</button></p></section>`); bind({ back: home }); }
 function how() { shell(`<section class="panel"><div class="eyebrow">FIELD MANUAL</div><h2>How to play</h2><p>Move to aim before launch. Sweep into the returning core near center for a perfect charged hit. At 100% tap SURGE (Space or A) for four extra seconds of Overcharge. Magnetar can capture with Ability, charge for 1.2 seconds, then drag and release to fire.</p><p>Move the defense ship to reflect the core. Where the core meets the paddle controls its angle: center hits rise vertically; edge hits cut diagonally. Destroy every required target, catch cyan rescue capsules and gold scrap, and dodge orange enemy fire. A core that meets enemy fire in flight destroys it.</p><p><b>Power capsules</b> fall from destroyed targets, and every eighth hit of an unbroken combo guarantees one:</p><ul class="powers">${Object.values(POWERS).map(p => `<li><b style="color:#${p.color.toString(16).padStart(6, '0')}">${p.label}</b> ${p.help}</li>`).join('')}</ul><p>Combos also multiply your score, up to 5×. Losing your last core breaks the combo. Later regions add moving formations, steel bumpers, plasma lanes, portals, gravity wells and blackouts.</p><p>Missing the final core or taking a projectile hit damages City Shield. A run ends at zero. Upgrades reset after a run; Service XP, ships, records, and city restoration persist.</p><p>Saves remain in this browser and do not sync automatically. Export a JSON backup when moving devices.</p><p><button data-a="back">BACK</button></p></section>`); bind({ back: home }); }
 function settings() { const s = progress.settings; shell(`<section class="panel"><div class="eyebrow">SYSTEMS</div><h2>Settings & accessibility</h2>${range('music', 'Music', s.music, 0, 1, .05)}${range('sfx', 'Effects', s.sfx, 0, 1, .05)}${range('shake', 'Screen shake', s.shake, 0, 1, .05)}${range('touchSensitivity', 'Touch sensitivity', s.touchSensitivity, .5, 2, .1)}${toggle('reducedMotion', 'Reduced motion', s)}${toggle('crisp', 'High-resolution rendering (turn off if it stutters)', s)}${toggle('highContrast', 'High-contrast core', s)}${toggle('largeCore', 'Larger core (easier collisions)', s)}${toggle('directTouch', 'Direct-position touch', s)}${toggle('leftHanded', 'Left-handed ability button', s)}${toggle('assistSpeed', 'Assist: slower core', s)}${toggle('assistWidth', 'Assist: wider paddle', s)}${toggle('assistBullets', 'Assist: slower projectiles', s)}<div class="actions" style="margin-top:18px"><button data-a="export">EXPORT SAVE</button><label><input id="import" type="file" accept="application/json" hidden><button type="button" data-a="import">IMPORT SAVE</button></label><button class="danger" data-a="reset">RESET PROGRESS</button><button class="primary" data-a="back">DONE</button></div></section>`); document.querySelectorAll<HTMLInputElement>('[data-setting]').forEach(x => x.oninput = () => { const k = x.dataset.setting as keyof Settings; (s as any)[k] = x.type === 'checkbox' ? x.checked : Number(x.value); persist(); }); bind({ export: () => exportSave(progress), import: () => document.querySelector<HTMLInputElement>('#import')!.click(), reset: () => { if (confirm('Reset all progress and settings? This cannot be undone.')) {
         progress = fresh();
