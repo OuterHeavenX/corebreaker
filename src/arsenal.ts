@@ -1,3 +1,4 @@
+import {bossIndex} from './titans';
 import { ships } from './city';
 import { RNG } from './sim';
 import type { Progress, ShipId } from './types';
@@ -95,6 +96,7 @@ export const catalog = Array.from({ length: 60 }, (_, id) => {
   };
 });
 export type Gear = {
+  seal?:number;
   id: number;
   model: number;
   level: number;
@@ -162,7 +164,7 @@ export function validArsenal(a: Arsenal, xp: number) {
       !int(g.id, a.next - 1) ||
       !g.id ||
       ids.has(g.id) ||
-      !int(g.model, 59) ||
+      (g.seal!==undefined&&!int(g.seal,10)) || !int(g.model, 59) ||
       !int(g.level, 100) ||
       !g.level ||
       !int(g.plus, 10) ||
@@ -203,12 +205,14 @@ export function salvage(p: Progress) {
   a.dry = grade >= 4 ? 0 : a.dry + 1;
   a.rare = grade >= 2 ? 0 : a.rare + 1;
   a.shards += boss ? 6 : 2;
-  return make(
+  const prize=make(
     a,
     rng.pick(catalog.filter((t) => t.grade === grade)).id,
     r.stage + Math.floor(level(p.xp) / 3),
     rng,
   );
+  if(boss)prize.seal=bossIndex(r.stage,r.titan);
+  return prize;
 }
 export function craft(p: Progress, slot: number, seed: number) {
   const forge = p.city.levels[3],
@@ -269,6 +273,7 @@ export function attributes(g: Gear) {
     scale = 1 + g.plus * 0.09 + g.level * 0.012 + t.grade * 0.18;
   const entries = [baseKeys[t.slot], ...g.rolls];
   if (t.grade >= 4 && !traits[g.model]) entries.push((g.model * 7 + 3) % stats.length);
+  if(g.seal!==undefined)entries.push([0,4,10,5,2,6,17,1,3,7,8][g.seal]);
   return entries.map((key, i) => ({ key, amount: Math.round(weights[key] * scale * (i ? 1 : 2) * 10) / 10 }));
 }
 export function loadout(p: Progress, ship: ShipId, daily = false) {

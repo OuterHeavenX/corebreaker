@@ -1,3 +1,5 @@
+import {bossIndex,titans} from './titans';
+import {TitanBattle} from './titanBattle';
 import {Flight} from './flight';
 import {mastery,paint,hulls} from './evolution';
 import {loadout} from './arsenal';
@@ -126,7 +128,8 @@ export class BattleScene extends Phaser.Scene {
     powerText!: Phaser.GameObjects.Text;
     bossText!: Phaser.GameObjects.Text;
     shieldBar!: Phaser.GameObjects.Rectangle;
-    hull?: Phaser.GameObjects.Image;
+    hull?: Phaser.GameObjects.Graphics;
+    titan?:TitanBattle;
     boss?: BossDef;
     mod = '';
     shakeUntil = 0;
@@ -218,6 +221,10 @@ export class BattleScene extends Phaser.Scene {
         this.flight=new Flight(this);
         this.veteran=h.run.mode==='daily'?0:mastery(h.progress,h.run.ship);
         this.stage = STAGES[(h.run.stage - 1) % 20];
+        if(h.run.titan!==undefined){
+            const name=titans[h.run.titan][0];
+            this.stage={...this.stage,name,boss:name};
+        }
         this.rng = new RNG(h.run.seed + h.run.stage);
         this.kit=loadout(h.progress,h.run.ship,h.run.mode==='daily');
         this.shield=Math.min(h.run.shield,maxShield(h.run));
@@ -262,7 +269,7 @@ export class BattleScene extends Phaser.Scene {
         const ship = SHIPS.find(x => x.id === this.host.run.ship)!;
         this.baseWidth = Math.min(160, ship.width * (1 + this.bonus(13) + .03*this.rig(1) + .12 * this.u('wide')) * (s.assistWidth ? 1.2 : 1));
         if ((this.textures as any)?.createCanvas)
-            buildTextures(this, { ship: ship.id, paint: paint(this.host.progress,ship.id), width: this.baseWidth, region, W, H, restored: this.host.progress.rescues > 5 });
+            buildTextures(this, { titan:bossIndex(stage,this.host.run.titan),ship: ship.id, paint: paint(this.host.progress,ship.id), width: this.baseWidth, region, W, H, restored: this.host.progress.rescues > 5 });
         // Backdrop: nebula, three parallax star layers, city skyline
         this.add.image(W / 2, H / 2, 'bg').setDisplaySize(W, H).setDepth(0);
         this.stars = Array.from({ length: 70 }, (_, i) => ({ x: (i * 197 + 31) % W, y: TOP + (i * 131) % (H - TOP - 60), layer: i % 7 === 0 ? 2 : i % 3 === 0 ? 1 : 0, tint: i % 5 === 0 ? tone : 0xffffff }));
@@ -432,20 +439,30 @@ export class BattleScene extends Phaser.Scene {
     }
 
     buildBoss() {
-        const cfg = this.boss = BOSSES[this.stage.boss ?? ''] ?? BOSSES['Siege Carrier'];
+        const id=bossIndex(this.host.run.stage,this.host.run.titan);
+        const [name,alert,,,,hp]=titans[id];
+        const director=this.titan=new TitanBattle(this,id);
+        audio.titan=id;audio.phase=1;
+        this.nextEscort=4;
+        const cfg=this.boss=BOSSES[name]??{hp,parts:id===8?.55:1.25,plates:id===8?1:[7,9,10].includes(id)?3:2,aimed:id!==5,lanes:[7,9].includes(id),sway:true,alert};
         const loop = 1 + .6 * stageLoop(this.host.run.stage), part = (n: number) => Math.round(n * cfg.parts * loop);
-        this.hull = this.add.image(210, 167, 'hull').setScale(1 / TS).setDepth(2);
-        this.spawnEnemy('gunship', 75, 154, part(8), 'gun');
-        this.spawnEnemy('gunship', 345, 154, part(8), 'gun');
-        for (const x of cfg.plates === 3 ? [140, 210, 280] : [164, 256])
-            this.spawnEnemy('armored', x, 195, part(9), 'plate');
-        this.spawnEnemy('command', 210, 139, Math.round(cfg.hp * loop), 'core');
-        this.host.toast(cfg.alert);
-        audio.cue('phase');
+        this.hull=this.add.graphics().setDepth(2);
+        for(const x of [75,345])director.parts.push(this.spawnEnemy('gunship',x,154,part(8),'gun'));
+        for (const x of cfg.plates===1?[210]:cfg.plates === 3 ? [140, 210, 280] : [164, 256])
+            director.parts.push(this.spawnEnemy('armored', x, 195, part(9), 'plate'));
+        director.parts.push(this.spawnEnemy('command',210,139,Math.round(cfg.hp*loop),'core'));
+        for(const part of director.parts)director.position(part);
+        this.host.toast(alert);
+        audio.cue('phase',director.pitch);
     }
 
     launch() {
         audio.unlock();
+        if(this.titan&&this.viewClock<1.6){
+            this.tweens.killTweensOf([this.bannerText,this.bannerSub]);
+            this.bannerText.setAlpha(0);this.bannerSub.setAlpha(0);
+            this.titan.entered=true;
+        }
         if (this.done || this.collectUntil)
             return;
         if (!this.held) {
@@ -729,7 +746,8 @@ export class BattleScene extends Phaser.Scene {
         if (!e.alive || e.solid || (e.role === 'core' && this.bossPhase === 1))
             return;
         const shielded = !e.role && e.type !== 'shield' && this.enemies.some(n => n.alive && n.type === 'shield' && Math.hypot(n.x - e.x, n.y - e.y) < 85);
-        e.hp -= damage * (shielded ? .65 : 1);
+        e.hp -= damage * (shielded ? .65 : 1)*(this.titan?.damage(e)??1);
+        if(e.role)this.titan?.hit(e);
         if (damage > .05) {
             this.burst(e.x, e.y, e.color, e.hp <= 0 ? 14 : 4);
             e.flash = this.viewClock + .07;
@@ -776,6 +794,7 @@ export class BattleScene extends Phaser.Scene {
         }
         if (e.role === 'core') {
             this.bossDefeated = true;
+            if(this.titan)this.titan.death=this.viewClock;
             this.enemies.forEach(n => { n.alive = false; n.view.setVisible(false); });
             this.burst(e.x, e.y, 0xffcd6e, 40);
             this.ring(e.x, e.y, 0xffcd6e, 180);
@@ -790,7 +809,7 @@ export class BattleScene extends Phaser.Scene {
             audio.cue('victory');
         }
         if (this.stage.boss && this.bossPhase === 1 && !this.enemies.some(n => n.alive && n.role === 'plate')) {
-            this.bossPhase = 2;
+            this.bossPhase = audio.phase = 2;
             this.nextEscort = this.clock + 3;
             audio.cue('phase');
             this.banner('REACTOR EXPOSED', 'ARMOR DESTROYED · FINISH IT', 0xff9050, 1100);
@@ -875,12 +894,18 @@ export class BattleScene extends Phaser.Scene {
         this.banner(p.name, p.help.toUpperCase(), p.color, 750);
     }
 
+    trajectory(e:Enemy){
+        const stage=this.host.run.stage;
+        const vy=125*(this.opts.assistBullets?.7:1)*(1+.06*stageRegion(stage)+.15*stageLoop(stage));
+        const aim=this.boss?.aimed&&e.role?Phaser.Math.Clamp((this.paddle.x-e.x)*vy/(PY-e.y),-85,85):0;
+        return {aim,vy};
+    }
     shoot(e: Enemy) {
         if (this.bullets.length >= 33)
             return;
-        const count = e.role === 'core' && this.bossPhase === 2 ? 3 : 1; // the exposed reactor fires spreads; guns stay single-shot
-        const stage = this.host.run.stage, vy = 125 * (this.opts.assistBullets ? .7 : 1) * (1 + .06 * stageRegion(stage) + .15 * stageLoop(stage));
-        const aim = this.boss?.aimed && e.role ? Phaser.Math.Clamp((this.paddle.x - e.x) / ((PY - e.y) / vy), -85, 85) : 0;
+        const count=Math.min(33-this.bullets.length,e.role&&this.titan?this.titan.spread(e):1);
+        if(e.role)audio.cue('bolt',this.titan?.pitch);
+        const {aim,vy}=this.trajectory(e);
         this.flashAt(e.x, e.y + e.h / 2, 0xffb37a, 16);
         for (let i = 0; i < count; i++) {
             const view = this.add.image(e.x, e.y, 'bolt').setScale(1 / TS).setDepth(13);
@@ -1351,7 +1376,8 @@ export class BattleScene extends Phaser.Scene {
     }
 
     enemyStep(dt: number) {
-        const loop = stageLoop(this.host.run.stage), bossMoves = this.bossPhase === 2 || !!this.boss?.sway;
+        const loop = stageLoop(this.host.run.stage);
+        this.titan?.step(dt);
         for (const e of this.enemies) {
             if (!e.alive || e.solid)
                 continue;
@@ -1359,8 +1385,7 @@ export class BattleScene extends Phaser.Scene {
             if (!frozen) {
                 if (e.type === 'interceptor' && !e.role)
                     e.x = e.baseX + Math.sin(this.clock * 1.2) * 20;
-                else if (e.role && bossMoves)
-                    e.x = e.baseX + Math.sin(this.clock * .8) * 28;
+                else if(e.role)this.titan?.position(e);
                 else if (this.mod === 'moving' && !e.role)
                     e.x = e.baseX + Math.sin(this.clock * .9) * (e.row % 2 ? -20 : 20);
             }
@@ -1374,12 +1399,12 @@ export class BattleScene extends Phaser.Scene {
             }
             if (e.chill > 0)
                 e.nextShot += dt * .35;
-            if (['gunship', 'mine', 'command'].includes(e.type) && (!e.role || e.role === 'gun' || this.bossPhase === 2)) {
+            if (['gunship', 'mine', 'command'].includes(e.type) && (!e.role || e.role === 'gun' || this.bossPhase >= 2)) {
                 if (this.clock > e.nextShot - .7 && e.telegraph === 0)
                     e.telegraph = this.clock;
                 if (this.clock >= e.nextShot) {
                     this.shoot(e);
-                    e.nextShot = this.clock + (e.role ? 2.3 : 4) / (1 + .1 * loop);
+                    e.nextShot = this.clock + (e.role ? this.titan?.id===0?(this.bossPhase===3?3.2:4):this.bossPhase===3?2.35:3.1 : 4) / (1 + .1 * loop);
                     e.telegraph = 0;
                 }
             }
@@ -1392,10 +1417,7 @@ export class BattleScene extends Phaser.Scene {
                 e.nextShot = this.clock + 6;
             }
         }
-        if (this.bossPhase === 2 && this.clock > this.nextEscort && this.enemies.filter(e => e.alive && !e.role).length < 3) {
-            this.spawnEnemy('interceptor', 80 + (this.rng.next() * 260), 250, Math.round(2 * difficulty(this.host.run.stage)), undefined, false);
-            this.nextEscort = this.clock + (this.boss?.plates === 3 ? 7 : 9);
-        }
+
     }
 
     sync() {
@@ -1496,6 +1518,7 @@ export class BattleScene extends Phaser.Scene {
             const t = motion ? Phaser.Math.Clamp((now - e.intro) / .3, 0, 1) : 1, ease = 1 - (1 - t) ** 3;
             const kick = motion ? Math.max(0, .12 - (now - e.kick)) / .12 : 0, bob = motion && !e.solid ? Math.sin(now * 2.2 + e.id * 1.7) * 1.1 : 0;
             let alpha = ease, x = e.x, y = e.y - (1 - ease) * 90 - kick * 3 + bob;
+            if(e.role&&this.titan){alpha=1;y=e.y+this.titan.offset-kick*3;}
             if (shaking)
                 x += Math.sin(this.clock * 90 + e.id) * 2 * s.shake;
             if (this.mod === 'blackout' && !e.telegraph) {
@@ -1540,7 +1563,12 @@ export class BattleScene extends Phaser.Scene {
                 glow.fillStyle(0xffb266, .35 + .3 * Math.sin(now * 30));
                 glow.fillCircle(x, y + e.h / 2 + 2, 3 + charge * 7);
                 glow.lineStyle(1, 0xffb266, .22);
-                glow.lineBetween(x, y + 20, this.boss?.aimed && e.role ? this.paddle.x : x, PY - 30);
+                const {aim,vy}=this.trajectory(e);
+                const shots=e.role&&this.titan?this.titan.spread(e,true):1;
+                for(let n=0;n<shots;n++){
+                    const vx=aim+(n-(shots-1)/2)*45;
+                    glow.lineBetween(x,y+16,x+vx*(PY-y-46)/vy,PY-30);
+                }
             }
             if (e.role === 'core') {
                 if (this.bossPhase === 1) {
@@ -1617,17 +1645,7 @@ export class BattleScene extends Phaser.Scene {
             glow.fillStyle(0xffffff, .8);
             glow.fillCircle(this.well.x, this.well.y, 4);
         }
-        // Boss
-        if (this.hull) {
-            const core = this.enemies.find(e => e.role === 'core')!;
-            this.hull.setPosition(210 + core.x - core.baseX, 167).setVisible(!this.bossDefeated);
-            fx.fillStyle(0x0d1b2a, .9);
-            fx.fillRect(90, 103, 240, 5);
-            fx.fillStyle(this.bossPhase === 2 ? 0xff7a3c : 0x7fa6c9);
-            fx.fillRect(91, 104, 238 * Math.max(0, core.hp / core.max), 3);
-            glow.fillStyle(this.bossPhase === 2 ? 0xff7a3c : 0x7fa6c9, .35);
-            glow.fillRect(91, 102, 238 * Math.max(0, core.hp / core.max), 7);
-        }
+        this.titan?.draw();
         // Blaster bolts
         for (const bolt of this.bolts) {
             glow.fillStyle(0xff5c9d, .35);
@@ -1828,7 +1846,7 @@ export class BattleScene extends Phaser.Scene {
             this.shieldBar.setFillStyle(this.shield < 30 ? 0xff7755 : 0x55eaff);
             if (this.stage.boss) {
                 const core = this.enemies.find(e => e.role === 'core')!;
-                this.bossText.setText(`${(this.stage.boss ?? '').toUpperCase()} · ${this.bossPhase === 1 ? 'BREAK ARMOR' : 'REACTOR EXPOSED'} · ${Math.ceil(Math.max(0, core.hp))}/${core.max}`);
+                this.bossText.setText(`${(this.stage.boss ?? '').toUpperCase()} · ${this.bossPhase === 1 ? 'I · BREAK LOCKS' : this.bossPhase===2?'II · EXPOSED':'III · CRITICAL'} · ${Math.ceil(Math.max(0, core.hp))}/${core.max}`);
             }
             const button = document.querySelector<HTMLButtonElement>('[data-ability]');
             if (button) {

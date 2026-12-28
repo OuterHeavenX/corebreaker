@@ -1,3 +1,4 @@
+import {titans} from './titans';
 import type Phaser from 'phaser';
 import { POWERS, POWER_IDS } from './data';
 import type { EnemyType, ShipId } from './types';
@@ -310,7 +311,7 @@ function radial(c: Ctx, cx: number, cy: number, r: number, stops: [number, strin
 
 const rand = (seed: number) => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 
-export function buildTextures(scene: Phaser.Scene, o: { paint?:number; ship: ShipId; width: number; region: number; W: number; H: number; restored: boolean }) {
+export function buildTextures(scene: Phaser.Scene, o: { titan:number; paint?:number; ship: ShipId; width: number; region: number; W: number; H: number; restored: boolean }) {
     const hue = REGION_HUES[o.region], next = rand(1337 + o.region * 97);
     // --- light primitives
     make(scene, 'orb', 64, 64, c => radial(c, 32, 32, 32, [[0, 'rgba(255,255,255,1)'], [.22, 'rgba(255,255,255,.62)'], [.55, 'rgba(255,255,255,.16)'], [1, 'rgba(255,255,255,0)']]), 1);
@@ -318,7 +319,7 @@ export function buildTextures(scene: Phaser.Scene, o: { paint?:number; ship: Shi
     // --- targets
     const kinds: [HullKind, number, number][] = (Object.keys(ENEMY_COLORS) as HullKind[]).map(k => [k, k === 'core' ? 108 : k === 'plate' ? 68 : k === 'bumper' ? 64 : 48, k === 'bumper' ? 14 : k === 'core' || k === 'plate' || k === 'gun' ? 30 : 25]);
     for (const [kind, w, h] of kinds)
-        make(scene, `e-${kind}`, w + PAD * 2, h + PAD * 2, c => hull(c, w, h, ENEMY_COLORS[kind], kind));
+        make(scene, `e-${kind}`, w + PAD * 2, h + PAD * 2, c => o.titan>=0&&['core','plate','gun'].includes(kind)?forgePart(c,w,kind,o.titan):hull(c, w, h, ENEMY_COLORS[kind], kind));
     ROW_COLORS.forEach((rowColor, i) => make(scene, `e-scout-${i}`, 48 + PAD * 2, 25 + PAD * 2, c => hull(c, 48, 25, rowColor, 'scout')));
     // --- ship
     const color = o.paint || SHIP_COLORS[o.ship];
@@ -444,26 +445,31 @@ export function buildTextures(scene: Phaser.Scene, o: { paint?:number; ship: Shi
         c.scale(1, h / w);
         radial(c, 0, 0, w * .92, [[0, 'rgba(255,40,40,0)'], [.55, 'rgba(255,40,40,0)'], [1, 'rgba(255,50,40,.85)']]);
     }, 1);
-    // --- boss hull
-    make(scene, 'hull', 360, 130, c => {
-        const pts = [10, 28, 95, 10, 265, 10, 350, 28, 335, 76, 270, 76, 245, 118, 115, 118, 90, 76, 25, 76];
-        const path = () => { c.beginPath(); for (let i = 0; i < pts.length; i += 2) i ? c.lineTo(pts[i], pts[i + 1]) : c.moveTo(pts[i], pts[i + 1]); c.closePath(); };
-        c.save(); c.shadowColor = css(hue, .9); c.shadowBlur = 10; path(); c.fillStyle = '#0b1622'; c.fill(); c.restore();
-        const g = c.createLinearGradient(0, 8, 0, 120);
-        g.addColorStop(0, '#3d5872'); g.addColorStop(.3, '#1d3349'); g.addColorStop(1, '#0a1420');
-        path(); c.fillStyle = g; c.fill();
-        c.save(); path(); c.clip();
-        c.strokeStyle = 'rgba(140,180,210,.22)'; c.lineWidth = 1;
-        for (let x = 30; x < 350; x += 22)
-            line(c, [x, 0, x - 12, 130]);
-        line(c, [0, 46, 360, 46]);
-        c.fillStyle = css(mix(hue, 0xffffff, .5), .85);
-        for (let x = 40; x < 330; x += 14)
-            if (x < 150 || x > 210)
-                c.fillRect(x, 20, 5, 2);
-        c.restore();
-        path(); c.lineWidth = 1.6; c.strokeStyle = '#6f93b3'; c.stroke();
-        c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1;
-        line(c, [95, 11, 265, 11]);
-    });
+}
+function forgePart(c:Ctx,w:number,kind:HullKind,id:number){
+ const tint=titans[id][3], reactor=kind==='core',gun=kind==='gun';
+ const light=gun?0xff6553:reactor?0xff4488:tint;
+ c.translate(PAD+w/2,PAD+15);
+ const steel=c.createLinearGradient(0,-15,0,15);
+ ['#c0ddef','#48647c','#24334b','#10182b','#52708b'].forEach((v,n)=>steel.addColorStop(n/4,v));
+ const span=w/2;
+ for(const d of [-1,1]){
+ c.save();c.scale(d,1);
+ c.beginPath();c.moveTo(0,-13);c.lineTo(span-8,-15);c.lineTo(span,-7);c.lineTo(span-2,10);c.lineTo(span-10,15);c.lineTo(0,12);c.closePath();
+ c.fillStyle=steel;c.fill();c.strokeStyle=css(tint,.86);c.stroke();
+ c.fillStyle='#061020';c.fillRect(6,-8,span-11,16);
+ for(let k=11;k<span-4;k+=5){
+ c.fillStyle=css(light,k%3?.65:1);c.fillRect(k,-6,2,12);
+ c.fillStyle='#b0c8df';c.fillRect(k,9,2,1);
+ }
+ if(gun){c.fillStyle=steel;c.fillRect(7,1,6,18);c.fillStyle='#fe7543';c.fillRect(8,17,4,2)}
+ c.restore();
+ }
+ c.fillStyle='#081324';c.beginPath();c.arc(0,0,14,0,Math.PI*2);c.fill();
+ c.strokeStyle=css(light);c.lineWidth=2;
+ for(let k=0;k<id%5+3;k++){
+ c.beginPath();c.arc(0,0,11,0,5/(id%5+3));c.stroke();c.rotate(Math.PI*2/(id%5+3))
+ }
+ radial(c,0,0,10,[[0,'#fff'],[.45,css(light)],[1,css(light,0)]]);
+ if(!reactor&&!gun){c.fillStyle='#fff';c.fillRect(-6,-1,12,2)}
 }

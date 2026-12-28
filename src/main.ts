@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import {titans,bossIndex,huntKit} from './titans';
 import {academy,portrait,ingredients,flightStatus} from './academy';
 import {activate,ready,recipes,hulls,mastery,creditFlight,pathOffer} from './evolution';
 import {mount,catalog,loadout,level,salvage} from './arsenal';
@@ -43,11 +44,23 @@ function resumeRun() { const run = progress.run!; if(!run.elements.length) retur
     return;
 } startBattle(run); }
 function bind(map: Record<string, () => void>) { document.querySelectorAll<HTMLElement>('[data-a]').forEach(b => b.onclick = () => map[b.dataset.a!]?.()); }
-function modeSelect() { shell(`<section class="panel"><div class="eyebrow">SELECT OPERATION</div><h2>Deployment mode</h2><div class="grid"><button class="card" data-mode="campaign"><h3>CAMPAIGN</h3><p>20 authored stages across four regions. Safe resume between stages.</p>${bestLine('campaign')}</button><button class="card" data-mode="quick"><h3>QUICK DEFENSE</h3><p>Five-stage mobile sortie with one boss.</p>${bestLine('quick')}</button><button class="card ${progress.campaignBest < 20 ? 'locked' : ''}" data-mode="endless"><h3>ENDLESS</h3><p>The campaign on repeat. Every loop hits harder. Unlocks after campaign.</p>${bestLine('endless')}</button><button class="card" data-mode="daily"><h3>DAILY CHALLENGE</h3><p>Same seed for everyone today. Chase your best score.</p>${bestLine('daily')}</button></div><p><button data-a="back">BACK</button></p></section>`); document.querySelectorAll<HTMLElement>('[data-mode]').forEach(x => x.onclick = () => { const mode = x.dataset.mode as RunState['mode']; if (mode === 'endless' && progress.campaignBest < 20) {
+function modeSelect() { shell(`<section class="panel"><div class="eyebrow">SELECT OPERATION</div><h2>Deployment mode</h2><button class="primary" data-a="hunt">TITAN HUNT · BOSS SELECT</button><div class="grid"><button class="card" data-mode="campaign"><h3>CAMPAIGN</h3><p>20 authored stages across four regions. Safe resume between stages.</p>${bestLine('campaign')}</button><button class="card" data-mode="quick"><h3>QUICK DEFENSE</h3><p>Five-stage mobile sortie with one boss.</p>${bestLine('quick')}</button><button class="card ${progress.campaignBest < 20 ? 'locked' : ''}" data-mode="endless"><h3>ENDLESS</h3><p>The campaign on repeat. Every loop hits harder. Unlocks after campaign.</p>${bestLine('endless')}</button><button class="card" data-mode="daily"><h3>DAILY CHALLENGE</h3><p>Same seed for everyone today. Chase your best score.</p>${bestLine('daily')}</button></div><p><button data-a="back">BACK</button></p></section>`); document.querySelectorAll<HTMLElement>('[data-mode]').forEach(x => x.onclick = () => { const mode = x.dataset.mode as RunState['mode']; if (mode === 'endless' && progress.campaignBest < 20) {
     toast('CLEAR CAMPAIGN TO UNLOCK');
     return;
-} shipSelect(mode); }); bind({ back: home }); }
-function shipSelect(mode: RunState['mode'], sortie?:number) {
+} shipSelect(mode); }); bind({ back: home,hunt:hunts }); }
+function hunts(){
+    const secret=!!progress.records['kill:7']&&!!progress.records['kill:9'];
+    shell(`<section class="panel"><div class="eyebrow">SINGLE SORTIE · BOSS SALVAGE</div>
+    <h2>Titan Hunt</h2><p>Break the marked locks, then aim for the reactor. Launch to skip entry. Hunts lend +30 shield, damage and charge upgrades. Each victory drops gear with an extra signature stat.</p>
+    <div class="grid">${[8,0,1,2,3,4,5,6,7,9,10].map(i=>{
+        const [name,tip,seal,color]=titans[i];
+        if(i===10&&!secret)return '<article class="card"><h3>Unknown signal</h3><p>Defeat The Ascendant and Red Tribunal.</p></article>';
+        return `<button class="card" data-hunt="${i}"><span style="color:#${color.toString(16)}">${seal.toUpperCase()} · ${progress.records['kill:'+i]?'CLEARED':'OPEN'}</span><h3>${name}</h3><p>${tip}</p></button>`
+    }).join('')}</div><button data-a="back">BACK</button></section>`);
+    document.querySelectorAll<HTMLElement>('[data-hunt]').forEach(b=>b.onclick=()=>shipSelect('quick',undefined,Number(b.dataset.hunt)));
+    bind({back:modeSelect});
+}
+function shipSelect(mode: RunState['mode'], sortie?:number,titan?:number) {
     const canFly=(id:ShipId)=>mode==='daily'?progress.rank>=SHIPS.find(ship=>ship.id===id)!.unlockRank:fleet(progress).includes(id);
     shell(`<section class="panel"><div class="eyebrow">CHOOSE DEFENSE SHIP</div><h2>Hangar launch</h2><div class="grid">${SHIPS.map(s => `<button class="card ${!canFly(s.id) ? 'locked' : ''}" data-ship="${s.id}">${portrait(progress,s.id)}<span class="badge">${s.ability}</span><h3>${s.name} · M${mastery(progress,s.id)}</h3><p>${s.description} ${hulls[s.id][2]}</p><p><b>${hulls[s.id][0]}</b> · ${hulls[s.id][1]}</p><small>${!canFly(s.id) ? `UNLOCK: PILOT RANK ${s.unlockRank}` : 'READY'}</small></button>`).join('')}</div><p><button data-a="back">BACK</button></p></section>`); document.querySelectorAll<HTMLElement>('[data-ship]').forEach(x => x.onclick = () => { const ship = x.dataset.ship as ShipId; const def = SHIPS.find(s => s.id === ship)!; if (!canFly(ship)) {
     toast(`REQUIRES RANK ${def.unlockRank}`);
@@ -56,10 +69,11 @@ function shipSelect(mode: RunState['mode'], sortie?:number) {
     progress.run.operation=true;
     progress.run.stage=operations[sortie][1];
 }
+if(titan!==undefined)Object.assign(progress.run,{operation:true,titan,stage:titans[titan][4],upgrades:huntKit(titans[titan][4])});
 prepare(progress);
 progress.run.gearShield=Math.round(loadout(progress,ship,mode==='daily').mods[5]);
 progress.run.shield=maxShield(progress.run);
-persist(); elementPick(); }); bind({ back: modeSelect }); }
+persist(); elementPick(); }); bind({ back: titan===undefined?modeSelect:hunts }); }
 function elementPick() { shell(`<section class="panel"><div class="eyebrow">CORE CALIBRATION</div><h2>Choose an initial modifier</h2><p>You may equip a second element later. Every pairing creates an explicit synergy.</p><div class="grid">${Object.entries(ELEMENTS).map(([id, e]) => `<button class="card" data-element="${id}"><h3>${e.name}</h3><p>${e.description}</p></button>`).join('')}</div></section>`); document.querySelectorAll<HTMLElement>('[data-element]').forEach(x => x.onclick = () => { progress.run!.elements = [x.dataset.element as any]; persist(); startBattle(progress.run!); }); }
 function startBattle(run: RunState) {
     run.gearShield=Math.round(loadout(progress,run.ship,run.mode==='daily').mods[5]);
@@ -87,6 +101,8 @@ function recovered(){
 }
 function stageClear() { game?.scene.pause('battle'); audio.mode = 'menu'; const run = progress.run!; if (awardStage(progress)) {
     creditFlight(progress);
+    const target=bossIndex(run.stage,run.titan);
+    if(target>=0)progress.records['kill:'+target]=1;
     const gear=salvage(progress);
     const quality=catalog[gear.model].grade;
     reward='<div class="'+(progress.settings.reducedMotion?'quiet':'')+'">'+reveal(progress,gear,ships.indexOf(run.ship))+'</div>';
@@ -155,16 +171,16 @@ function results(title: string) {
     audio.mode = 'menu';
     game?.destroy(true);
     game = undefined;
-    const run = progress.run!, score = run.score ?? 0, key = run.operation ? `sortie:${run.stage}` : `score:${run.mode}`, previous = progress.records[key] ?? 0, record = score > previous;
+    const run = progress.run!, score = run.score ?? 0, key = run.titan!==undefined?`hunt:${run.titan}`:run.operation ? `sortie:${run.stage}` : `score:${run.mode}`, previous = progress.records[key] ?? 0, record = score > previous;
     if (record)
         progress.records[key] = score;
     settle(progress, run.rescued ?? 0);
-    progress.xp += Math.floor(run.stage * 8 + (run.rescued ?? 0) * 2);
+    progress.xp += Math.floor((run.titan===undefined?run.stage * 8:0) + (run.rescued ?? 0) * 2);
     progress.rank = level(progress.xp);
     progress.run = undefined;
     persist();
     shell(`<section class="panel"><div class="eyebrow">AFTER-ACTION REPORT · ${MODE_NAMES[run.mode]}</div><h2>${title}</h2>${recovered()}<div class="scoreline ${record ? 'record' : ''}"><span>${record ? 'NEW RECORD' : 'SCORE'}</span><b>${fmt(score)}</b><small>${record ? (previous ? `PREVIOUS BEST ${fmt(previous)}` : 'FIRST RECORDED RUN') : `BEST ${fmt(previous)}`}</small></div><div class="grid stats"><div class="card"><h3>STAGE</h3><p>${run.stage}</p></div><div class="card"><h3>SERVICE XP</h3><p>${progress.xp} · RANK ${progress.rank}</p></div><div class="card"><h3>RESCUED THIS RUN</h3><p>${run.rescued ?? 0}</p></div></div><div class="actions" style="margin-top:16px"><button class="primary" data-a="again">RUN IT BACK</button><button data-a="arsenal">ARSENAL</button><button data-a="city">CITY · ${progress.city.funds} ALLOY</button><button data-a="home">RETURN TO COMMAND</button></div></section>`);
-    bind({ home, arsenal:openLocker,city:()=>city(), again: () => shipSelect(run.mode, run.operation?operations.findIndex(op=>op[1]===run.stage):undefined) });
+    bind({ home, arsenal:openLocker,city:()=>city(), again: () => run.titan!==undefined?hunts():shipSelect(run.mode, run.operation?operations.findIndex(op=>op[1]===run.stage):undefined) });
 }
 function ending() { progress.campaignBest = 20; if (!progress.unlocks.includes('endless'))
     progress.unlocks.push('endless'); persist(); results('CITADEL PRIME DESTROYED'); }

@@ -1,3 +1,4 @@
+import {titans,huntKit} from './titans';
 import { vi, describe, it, expect } from 'vitest';
 vi.mock('phaser', () => ({ default: { Scene: class {
         }, Math: { Clamp: (x: number, a: number, b: number) => Math.max(a, Math.min(b, x)) } } }));
@@ -6,7 +7,7 @@ import { fresh, newRun } from './save';
 import { comboMultiplier, enemyHp } from './data';
 function visual(x = 0, y = 0, w = 1, h = 1) { const o: any = { x, y, width: w, height: h, active: true, fillColor: 0xffffff }; for (const k of ['setStrokeStyle', 'setDepth', 'setOrigin', 'setPosition', 'setFillStyle', 'setAlpha', 'setVisible', 'setText', 'setName', 'clear', 'lineStyle', 'lineBetween', 'fillStyle', 'fillRect', 'beginPath', 'moveTo', 'lineTo', 'strokePath', 'setRounded', 'setBlendMode', 'setScale', 'setSize', 'fillCircle', 'strokeCircle', 'fillTriangle', 'fillPoints', 'strokePoints', 'setResolution', 'setStroke', 'setFontStyle', 'setColor', 'setTexture', 'setTint', 'clearTint', 'setTintFill', 'setDisplaySize', 'setRotation', 'strokeRect', 'strokeRoundedRect', 'arc'])
     o[k] = () => o; o.destroy = () => { o.active = false; }; return o; }
-function battle(stage = 1) { vi.stubGlobal('document', { hidden: false, addEventListener: () => { }, removeEventListener: () => { }, querySelector: () => null }); const s = new BattleScene(), progress = fresh(), run = newRun('campaign', 'guardian', 42); run.stage = stage; const clear = vi.fn(), over = vi.fn(); s.init({ progress, run, onHud: () => { }, onStageClear: clear, onGameOver: over, onPause: () => { }, toast: () => { } }); Object.assign(s, { cameras: { main: { setBackgroundColor: () => { }, shake: () => { }, setZoom: () => { }, centerOn: () => { } } }, add: { rectangle: visual, circle: visual, text: visual, triangle: visual, graphics: visual, image: visual }, tweens: { add: () => { }, killTweensOf: () => { } }, input: { keyboard: { addKeys: () => ({ A: {}, D: {}, LEFT: {}, RIGHT: {} }), on: () => { } }, on: () => { } }, events: { once: () => { }, on: () => { } } }); s.create(); return { s, run, clear, over }; }
+function battle(stage = 1,titan?:number) { vi.stubGlobal('document', { hidden: false, addEventListener: () => { }, removeEventListener: () => { }, querySelector: () => null }); const s = new BattleScene(), progress = fresh(), run = newRun('campaign', 'guardian', 42); run.stage = stage; if(titan!==undefined)Object.assign(run,{mode:'quick',operation:true,titan}); const clear = vi.fn(), over = vi.fn(); s.init({ progress, run, onHud: () => { }, onStageClear: clear, onGameOver: over, onPause: () => { }, toast: () => { } }); Object.assign(s, { cameras: { main: { setBackgroundColor: () => { }, shake: () => { }, setZoom: () => { }, centerOn: () => { } } }, add: { rectangle: visual, circle: visual, text: visual, triangle: visual, graphics: visual, image: visual }, tweens: { add: () => { }, killTweensOf: () => { } }, input: { keyboard: { addKeys: () => ({ A: {}, D: {}, LEFT: {}, RIGHT: {} }), on: () => { } }, on: () => { } }, events: { once: () => { }, on: () => { } } }); s.create(); return { s, run, clear, over }; }
 describe('live battle rules with rendering stubbed', () => {
     it('losing an auxiliary core does not damage shield; final loss relaunches safely', () => { const { s } = battle(); s.spawnBall(100, 800, 0, 300); s.loseBall(s.balls[1]); expect(s.shield).toBe(100); s.loseBall(s.balls[0]); expect(s.shield).toBe(82); expect(s.held).toBe(true); expect(s.balls).toHaveLength(1); });
     it('expired Aegis does not grant an indefinite catch', () => { const { s } = battle(); s.ability(); s.clock = 7; s.loseBall(s.balls[0]); expect(s.shield).toBe(82); });
@@ -20,9 +21,18 @@ describe('live battle rules with rendering stubbed', () => {
     it('stage completion ignores optional targets and waits for capsule collection', () => { const { s, clear } = battle(); s.enemies.forEach(e => e.alive = false); s.spawnEnemy('scout', 100, 200, 3, undefined, false); s.drop(210, 300, 'rescue'); s.step(1 / 120); expect(clear).not.toHaveBeenCalled(); for (let i = 0; i < 500; i++)
         s.step(1 / 120); expect(clear).toHaveBeenCalledTimes(1); expect(s.rescueCount).toBe(1); });
     it('fast core hits a target instead of tunneling through', () => { const { s } = battle(); s.enemies.forEach(e => e.alive = false); const e = s.spawnEnemy('armored', 210, 250, 10); const b = s.balls[0]; Object.assign(b, { x: 210, y: 400, vx: 0, vy: -3000 }); s.moveBall(b, .1); expect(e.hp).toBeLessThan(10); expect(b.vy).toBeGreaterThan(0); });
-    for (let stage = 1; stage <= 5; stage++)
-        it(`seeded paddle bot can finish stage ${stage}`, () => { const { s, run, clear, over } = battle(stage); run.elements = ['fire', 'lightning']; run.upgrades = { damage: 2, charge: 1 }; for (let frame = 0; frame < 120 * 600 && !s.done; frame++) {
-            if (s.held)
+    function pilot(stage:number,titan?:number){
+        const {s,run,clear,over}=battle(stage,titan);
+        if(titan!==undefined){
+            run.elements=['fire'];
+            run.upgrades=huntKit(stage);
+            s.shield=130;
+        }else{
+            run.elements=['fire','lightning'];
+            run.upgrades={damage:2,charge:1};
+        }
+        for (let frame = 0; frame < 120 * 600 && !s.done; frame++) {
+            if (s.held||(titan!==undefined&&s.energy>=100))
                 s.launch();
             const b = s.balls[0];
             if (b && b.vy > 0) {
@@ -31,7 +41,7 @@ describe('live battle rules with rendering stubbed', () => {
                 const l = 14, r = 406, span = r - l;
                 x = ((x - l) % (2 * span) + 2 * span) % (2 * span);
                 x = l + (x > span ? 2 * span - x : x);
-                const enemies = s.enemies.filter(e => e.alive && (!e.role || e.role !== 'core' || s.bossPhase === 2));
+                const enemies = s.enemies.filter(e => e.alive && (!e.role || e.role !== 'core' || s.bossPhase >= 2));
                 const e = enemies.sort((a, c) => Math.abs(a.x - x) - Math.abs(c.x - x))[0];
                 const offset = e ? Math.max(-.85, Math.min(.85, Math.atan2(e.x - x, 660 - e.y) / (Math.PI * .36))) : 0;
                 s.target = x - offset * s.paddle.width / 2;
@@ -39,7 +49,10 @@ describe('live battle rules with rendering stubbed', () => {
             if (s.clock > s.abilityReady)
                 s.ability();
             s.step(1 / 120);
-        } expect(over).not.toHaveBeenCalled(); expect(clear).toHaveBeenCalledTimes(1); console.log(`Stage ${stage}: bot ${s.clock.toFixed(1)} simulated seconds, shield ${s.shield}`); });
+        } expect(over).not.toHaveBeenCalled(); expect(clear).toHaveBeenCalledTimes(1);
+    }
+    for(let stage=1;stage<=5;stage++)it('seeded paddle bot clears stage '+stage,()=>pilot(stage));
+    titans.forEach(([name,,,,stage],id)=>it('Guardian can clear '+name+' with loan gear',()=>pilot(stage,id)));
     it('scouts fall in one hit early and targets toughen by region and endless loop', () => { expect(enemyHp('scout', 1)).toBe(1); expect(enemyHp('scout', 6)).toBe(2); expect(enemyHp('armored', 1)).toBe(3); expect(enemyHp('armored', 16)).toBe(6); expect(enemyHp('armored', 21)).toBeGreaterThan(enemyHp('armored', 1)); expect(battle(1).s.enemies[0].max).toBe(1); });
     it('every eighth combo hit and the pity counter both pay out a power capsule', () => { const { s } = battle(); s.held = false; for (let i = 0; i < 8; i++)
         s.addCombo(100, 200); expect(s.drops.filter(d => d.kind === 'power')).toHaveLength(1); const { s: t } = battle(); t.sincePower = 10; const e = t.enemies[0]; t.applyDamage(e, 99, true); expect(t.drops.some(d => d.kind === 'power')).toBe(true); expect(t.sincePower).toBe(0); });
@@ -295,5 +308,39 @@ describe('Evolution effects',()=>{
             if(ship==='titan'){s.hitPaddle(s.balls[0]);expect(s.balls[0].charged).toBe(true)}
             if(ship==='engineer'){expect(s.shield).toBe(52);expect(s.blasterUntil).toBe(4)}
         }
+    });
+});
+
+
+import {salvage,attributes} from './arsenal';
+import {importSave} from './save';
+import {awardStage} from './city';
+titans.forEach(([name,,,,stage],id)=>{
+    it(name+' protects the reactor, escalates, clears once and preserves its signature',()=>{
+        const {s,run,clear}=battle(stage,id);
+        const p=s.host.progress;
+        p.run=run;
+        expect(s.stage.boss).toBe(name);
+        const core=s.titan!.core;
+        s.applyDamage(core,1000,true);
+        expect(core.hp).toBe(core.max);
+        s.launch();
+        for(let n=0;n<4;n++)s.spawnBall(210,440,110+n,-345);
+        for(let n=0;n<360;n++)s.step(1/120);
+        for(const part of s.titan!.parts.filter(e=>e.role==='plate'))s.applyDamage(part,999,true);
+        expect(s.bossPhase).toBe(2);
+        s.applyDamage(core,core.hp*.9,true);
+        expect(s.bossPhase).toBe(3);
+        for(let n=0;n<40;n++)s.shoot(core);
+        expect(s.bullets.length).toBeLessThanOrEqual(33);
+        s.applyDamage(core,999,true);
+        for(let n=0;n<510;n++)s.step(1/120);
+        expect(clear).toHaveBeenCalledTimes(1);
+        expect(awardStage(p)).toBe(true);
+        expect(awardStage(p)).toBe(false);
+        const g=salvage(p);
+        expect(g.seal).toBe(id);
+        expect(attributes(g)).toHaveLength(attributes({...g,seal:undefined}).length+1);
+        expect(importSave(JSON.stringify(p)).run?.titan).toBe(id);
     });
 });
