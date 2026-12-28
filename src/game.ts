@@ -1,3 +1,4 @@
+import { equipped, colors } from './city';
 import { launchVector, bankX, paddleContact, ReturnTiming } from './impact';
 import Phaser from 'phaser';
 import { BOSSES, ELEMENTS, POWERS, POWER_IDS, SHIPS, STAGES, SYMBOL_TO_ENEMY, comboMultiplier, difficulty, enemyHp, stageLoop, stageRegion } from './data';
@@ -209,6 +210,7 @@ export class BattleScene extends Phaser.Scene {
         this.stage = STAGES[(h.run.stage - 1) % 20];
         this.rng = new RNG(h.run.seed + h.run.stage);
         this.shield = h.run.shield;
+        this.energy = this.district(4)*3 + this.rig(2)*5;
         this.scrap = h.run.scrap;
         this.score = this.shownScore = h.run.score ?? 0;
         this.net = rank(h.run, 'catch');
@@ -217,6 +219,12 @@ export class BattleScene extends Phaser.Scene {
     }
 
     u(id: string) { return rank(this.host.run, id); }
+    turretReady = 0;
+    evacSent = false;
+    rig(index:number){
+        const {run,progress}=this.host;
+        return run.mode==='daily'?0:equipped(progress,run.ship,index);
+    }
     district(index: number) {
         return this.host.run.mode === 'daily' ? 0 : this.host.progress.city.levels[index];
     }
@@ -234,9 +242,9 @@ export class BattleScene extends Phaser.Scene {
         cam.setZoom(RES);
         cam.centerOn(W / 2, H / 2);
         const ship = SHIPS.find(x => x.id === this.host.run.ship)!;
-        this.baseWidth = Math.min(160, ship.width * (1 + .12 * this.u('wide')) * (s.assistWidth ? 1.2 : 1));
+        this.baseWidth = Math.min(160, ship.width * (1 + .03*this.rig(1) + .12 * this.u('wide')) * (s.assistWidth ? 1.2 : 1));
         if ((this.textures as any)?.createCanvas)
-            buildTextures(this, { ship: ship.id, width: this.baseWidth, region, W, H, restored: this.host.progress.rescues > 5 });
+            buildTextures(this, { ship: ship.id, paint: colors[this.host.progress.city.paint??0], width: this.baseWidth, region, W, H, restored: this.host.progress.rescues > 5 });
         // Backdrop: nebula, three parallax star layers, city skyline
         this.add.image(W / 2, H / 2, 'bg').setDisplaySize(W, H).setDepth(0);
         this.stars = Array.from({ length: 70 }, (_, i) => ({ x: (i * 197 + 31) % W, y: TOP + (i * 131) % (H - TOP - 60), layer: i % 7 === 0 ? 2 : i % 3 === 0 ? 1 : 0, tint: i % 5 === 0 ? tone : 0xffffff }));
@@ -533,7 +541,7 @@ export class BattleScene extends Phaser.Scene {
 
     hitPaddle(b: Ball, contactX = this.paddle.x) {
         const perfect = this.timing.consume(this.clock, b.x, contactX, this.paddle.width);
-        this.energy = Math.min(100, this.energy + (perfect ? 25 : 6));
+        this.energy = Math.min(100, this.energy + this.district(4) + (perfect ? 25 : 6));
         if (perfect) {
             this.perfects++;
             this.perfectUntil = this.clock + .65;
@@ -601,7 +609,15 @@ export class BattleScene extends Phaser.Scene {
         }
         this.lastProgress = this.clock;
         const out = impact(e, this.host.run, this.clock, b.charged, b.precision, this.rng.next());
-        let damage = out.damage * (this.host.run.elements.length ? 1 + .02 * this.district(2) : 1);
+        // Resonance applies once per charged direct hit, never on secondary hits.
+        if (this.district(2)>=3 && b.charged && this.host.run.elements.length) {
+            const elements=this.host.run.elements;
+            if(elements.includes('fire'))e.burn=Math.max(e.burn,this.clock+3);
+            if(elements.includes('ice'))e.frozen=Math.max(e.frozen,this.clock+.5);
+            if(elements.includes('lightning'))out.chains++;
+            if(elements.includes('kinetic'))out.pierce=Math.max(1,out.pierce);
+        }
+        let damage = out.damage * (1 + .04*this.rig(0)) * (this.host.run.elements.length ? 1 + .02 * this.district(2) : 1);
         if (this.host.run.ship === 'striker' && this.clock < this.abilityUntil) {
             damage *= 2;
             e.armor = Math.max(0, e.armor - 1);
@@ -673,6 +689,10 @@ export class BattleScene extends Phaser.Scene {
         this.float(e.x, e.y, `+${gained}`, e.role ? '#ffd166' : '#ffffff');
         const roll = this.rng.next();
         this.sincePower++;
+        if (!this.evacSent && !e.role && e.type!=='prison' && (this.district(0) || this.host.run.operation)) {
+            this.evacSent=true;
+            this.drop(e.x,e.y,'rescue');
+        }
         if (e.type === 'prison')
             this.drop(e.x, e.y, 'rescue');
         else if (!e.role && !this.collectUntil && (roll < .1 || this.sincePower >= 11))
@@ -955,6 +975,7 @@ export class BattleScene extends Phaser.Scene {
             if (Math.abs(d.y - PY) < 18 && Math.abs(d.x - this.paddle.x) < half + 12) {
                 if (d.kind === 'rescue') {
                     this.rescueCount++;
+                    if (this.district(1)) this.shield = Math.min(maxShield(this.host.run),this.shield+this.district(1));
                     this.ring(d.x, PY, 0x66ffff, 50);
                     this.scrap += Math.round(15 * (1 + .3 * this.u('rescue')));
                     this.float(d.x, PY - 24, `+${this.addScore(250)}`, '#65f3ff');
@@ -994,7 +1015,12 @@ export class BattleScene extends Phaser.Scene {
                 b.y = 800;
             }
             else if (Math.abs(b.y - PY) < 12 && Math.abs(b.x - this.paddle.x) < half + 5) {
-                if (this.phaseBlock) {
+                if (this.district(5) && this.clock>=this.turretReady) {
+                    this.turretReady=this.clock+32-3*this.district(5);
+                    this.ring(b.x,b.y,0x50fff2,40);
+                    audio.cue('wall');
+                    this.host.toast('HAVEN · SHOT INTERCEPTED');
+                } else if (this.phaseBlock) {
                     this.phaseBlock = false;
                     this.host.toast('PHASE JACKET BLOCKED HIT');
                 }

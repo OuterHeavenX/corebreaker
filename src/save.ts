@@ -6,7 +6,7 @@ export const defaults: Settings = { music: .55, sfx: .7, shake: .35, reducedMoti
 export const fresh = (): Progress => ({ city: foundation(), version: 2, xp: 0, rank: 1, rescues: 0, campaignBest: 0, unlocks: ['guardian'], tutorials: [], settings: { ...defaults }, records: {}, selectedShip: 'guardian' });
 export function validate(x: unknown): x is Progress { if (!x || typeof x !== 'object')
     return false; const p = x as any; const finite = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n >= 0; if (![1, 2].includes(p.version) || !finite(p.xp) || !finite(p.rank) || !Array.isArray(p.unlocks))
-    return false; if (p.city !== undefined && !validCity(p.city)) return false; if (p.records !== undefined && (!p.records || typeof p.records !== 'object' || Object.values(p.records).some(n => !finite(n))))
+    return false; if (p.rescues!==undefined && (!Number.isSafeInteger(p.rescues)||p.rescues<0))return false; if (p.city !== undefined && !validCity(p.city)) return false; if (p.records !== undefined && (!p.records || typeof p.records !== 'object' || Object.values(p.records).some(n => !finite(n))))
     return false; if (p.settings) {
     for (const [key, value] of Object.entries(p.settings)) {
         const d = (defaults as any)[key];
@@ -15,6 +15,8 @@ export function validate(x: unknown): x is Progress { if (!x || typeof x !== 'ob
     }
 } if (p.run) {
     const r = p.run;
+    if(r.operation!==undefined && (r.operation!==true || r.mode!=='quick' || ![3,5,10,15,20].includes(r.stage)))return false;
+    if(r.rescued!==undefined && (!Number.isSafeInteger(r.rescued)||r.rescued<0))return false;
     if (!['guardian', 'striker', 'magnetar'].includes(r.ship) || !['campaign', 'quick', 'daily', 'endless'].includes(r.mode) || !Number.isInteger(r.stage) || r.stage < 1 || !finite(r.shield) || !finite(r.scrap) || !finite(r.seed) || !Array.isArray(r.claimed) || !Array.isArray(r.elements) || r.elements.length > 2 || new Set(r.elements).size !== r.elements.length || r.elements.some((e: string) => !['fire', 'ice', 'lightning', 'kinetic'].includes(e)) || !r.upgrades || typeof r.upgrades !== 'object')
         return false;
     for (const [id, n] of Object.entries(r.upgrades)) {

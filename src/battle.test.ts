@@ -147,3 +147,25 @@ for(let stage=1;stage<=20;stage++){
         expect(s.score).toBeGreaterThan(0);
     });
 }
+
+it('intercepts once, then lets projectiles through while the tower recharges',()=>{
+    const {s}=battle();
+    s.host.progress.city.levels[5]=2;
+    const shot=()=>s.bullets.push({x:210,y:674,vx:0,vy:0,view:visual()});
+    shot();s.step(1/120);
+    expect(s.shield).toBe(100);
+    shot();s.step(1/120);
+    expect(s.shield).toBe(96);
+});
+it('switches off mounted components and the power plant in daily mode',()=>{
+    const {s,run}=battle();
+    Object.assign(s.host.progress.city,{parts:[0,0,2],fit:[2,-1,-1]});
+    s.host.progress.city.levels[4]=4;
+    expect(s.rig(2)).toBe(2);
+    s.hitPaddle(s.balls[0]);
+    expect(s.energy).toBe(10);
+    run.mode='daily';
+    expect(s.rig(2)).toBe(0);
+    s.hitPaddle(s.balls[0]);
+    expect(s.energy).toBe(16);
+});

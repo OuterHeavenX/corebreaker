@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
-import { build, awardStage, settle } from './city';
+import { build, awardStage, settle, fleet, operations, prepare } from './city';
+import { serviceAction } from './services';
 import { cityView } from './skyline';
 import Phaser from 'phaser';
 import './style.css';
@@ -23,7 +24,7 @@ function shell(content: string, gameMode = false) { app.innerHTML = `<div class=
 function toast(text: string) { const el = document.querySelector('#toast'); if (!el)
     return; el.textContent = text; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => el.classList.remove('show'), 1800); }
 function home() { closeModal(); audio.mode = 'menu'; audio.intensity = 0; game?.destroy(true); game = undefined; shell(`<section class="hero"><div class="eyebrow">THE CITY STILL HAS A HEARTBEAT</div><h1>LAST DEFENSE<span>COREBREAKER</span></h1><p class="subtitle">Drive an unstable energy core through the invasion fleet. Rescue survivors. Rebuild what remains. Every rebound is a decision.</p><div class="actions">${progress.run ? '<button class="primary" data-a="continue">CONTINUE RUN</button>' : ''}<button class="primary" data-a="new">NEW RUN</button><button data-a="city">CITY</button><button data-a="hangar">MEMORIAL</button><button data-a="how">HOW TO PLAY</button><button data-a="settings">SETTINGS</button></div>${(['campaign', 'quick', 'endless', 'daily'] as const).some(best) ? `<div class="records">${(['campaign', 'quick', 'endless', 'daily'] as const).filter(best).map(m => `<span>${MODE_NAMES[m]} <b>${fmt(best(m))}</b></span>`).join('')}</div>` : ''}</section>`); bind({ continue: () => resumeRun(), new: modeSelect, city: () => city(), hangar, how, settings }); }
-function resumeRun() { const run = progress.run!; if (run.phase === 'upgrade') {
+function resumeRun() { const run = progress.run!; if(!run.elements.length) return elementPick(); if (run.phase === 'upgrade') {
     upgradeScreen();
     return;
 } if (run.phase === 'shop') {
@@ -35,10 +36,17 @@ function modeSelect() { shell(`<section class="panel"><div class="eyebrow">SELEC
     toast('CLEAR CAMPAIGN TO UNLOCK');
     return;
 } shipSelect(mode); }); bind({ back: home }); }
-function shipSelect(mode: RunState['mode']) { shell(`<section class="panel"><div class="eyebrow">CHOOSE DEFENSE SHIP</div><h2>Hangar launch</h2><div class="grid">${SHIPS.map(s => `<button class="card ${progress.rank < s.unlockRank ? 'locked' : ''}" data-ship="${s.id}"><span class="badge">${s.ability}</span><h3>${s.name}</h3><p>${s.description}</p><small>${progress.rank < s.unlockRank ? `UNLOCK: PILOT RANK ${s.unlockRank}` : 'READY'}</small></button>`).join('')}</div><p><button data-a="back">BACK</button></p></section>`); document.querySelectorAll<HTMLElement>('[data-ship]').forEach(x => x.onclick = () => { const ship = x.dataset.ship as ShipId; const def = SHIPS.find(s => s.id === ship)!; if (progress.rank < def.unlockRank) {
+function shipSelect(mode: RunState['mode'], sortie?:number) {
+    const canFly=(id:ShipId)=>mode==='daily'?progress.rank>=SHIPS.find(ship=>ship.id===id)!.unlockRank:fleet(progress).includes(id);
+    shell(`<section class="panel"><div class="eyebrow">CHOOSE DEFENSE SHIP</div><h2>Hangar launch</h2><div class="grid">${SHIPS.map(s => `<button class="card ${!canFly(s.id) ? 'locked' : ''}" data-ship="${s.id}"><span class="badge">${s.ability}</span><h3>${s.name}</h3><p>${s.description}</p><small>${!canFly(s.id) ? `UNLOCK: PILOT RANK ${s.unlockRank}` : 'READY'}</small></button>`).join('')}</div><p><button data-a="back">BACK</button></p></section>`); document.querySelectorAll<HTMLElement>('[data-ship]').forEach(x => x.onclick = () => { const ship = x.dataset.ship as ShipId; const def = SHIPS.find(s => s.id === ship)!; if (!canFly(ship)) {
     toast(`REQUIRES RANK ${def.unlockRank}`);
     return;
-} progress.selectedShip = ship; progress.run = newRun(mode, ship, mode === 'daily' ? dailySeed() : Date.now() >>> 0); persist(); elementPick(); }); bind({ back: modeSelect }); }
+} progress.selectedShip = ship; progress.run = newRun(mode, ship, mode === 'daily' ? dailySeed() : Date.now() >>> 0); if(sortie!==undefined){
+    progress.run.operation=true;
+    progress.run.stage=operations[sortie][1];
+}
+prepare(progress);
+persist(); elementPick(); }); bind({ back: modeSelect }); }
 function elementPick() { shell(`<section class="panel"><div class="eyebrow">CORE CALIBRATION</div><h2>Choose an initial modifier</h2><p>You may equip a second element later. Every pairing creates an explicit synergy.</p><div class="grid">${Object.entries(ELEMENTS).map(([id, e]) => `<button class="card" data-element="${id}"><h3>${e.name}</h3><p>${e.description}</p></button>`).join('')}</div></section>`); document.querySelectorAll<HTMLElement>('[data-element]').forEach(x => x.onclick = () => { progress.run!.elements = [x.dataset.element as any]; persist(); startBattle(progress.run!); }); }
 function startBattle(run: RunState) { game?.destroy(true); shell(`<div class="game-layout"><aside class="side">MOVE<br>Drag · Mouse · A/D · Stick<br><br>LAUNCH<br>Tap · Click · Space · A<br><br>ABILITY<br>E · Shift · Button<br><br>POWER CAPSULES<br>${Object.values(POWERS).map(p => p.label).join(' · ')}</aside><div id="game" class="game-shell"></div><aside class="side">${STAGES[(run.stage - 1) % 20].objective}<br><br>${synergy(run.elements) || 'Equip two elements to activate a synergy.'}</aside></div>`, true); game = createGame('game', { progress, run, onHud: h => { const hud = document.querySelector<HTMLElement>('.hud'); if (hud && hud.dataset.last !== [Math.ceil(h.shield), h.scrap, h.stage].join()) { hud.dataset.last = [Math.ceil(h.shield), h.scrap, h.stage].join();
         hud.innerHTML = `<span>CITY SHIELD <b>${Math.ceil(h.shield)}</b></span><span>SCRAP <b>${h.scrap}</b> · STAGE ${h.stage}</span>`; } }, toast, onPause: pause, onStageClear: stageClear, onGameOver: gameOver }); }
@@ -54,17 +62,18 @@ function stageClear() { game?.scene.pause('battle'); audio.mode = 'menu'; const 
         progress.unlocks.push('striker');
     if (progress.rank >= 5 && !progress.unlocks.includes('magnetar'))
         progress.unlocks.push('magnetar');
-} if (run.mode === 'campaign' && run.stage >= 20) {
+} if(run.operation){ results('SORTIE COMPLETE');return; }
+if (run.mode === 'campaign' && run.stage >= 20) {
     ending();
     return;
 } if ((run.mode === 'quick' || run.mode === 'daily') && run.stage >= 5) {
     results('SIEGE CARRIER DESTROYED');
     return;
-} run.phase = run.stage % 5 === 0 ? 'shop' : 'upgrade'; run.offers = choices(run).map(u => u.id); run.shopBought = false; run.shopRerolls = 0; persist(); if (run.phase === 'shop')
+} run.phase = run.stage % 5 === 0 ? 'shop' : 'upgrade'; run.offers = choices(run,0,run.mode!=='daily' && progress.city.levels[2]>=2?4:3).map(u => u.id); run.shopBought = false; run.shopRerolls = 0; persist(); if (run.phase === 'shop')
     shop();
 else
     upgradeScreen(); }
-function upgradeScreen() { const run = progress.run!; const opts = (run.offers ?? choices(run).map(u => u.id)).map(id => UPGRADES.find(u => u.id === id)).filter((u): u is UpgradeDef => !!u); const elements = run.elements.length < 2 ? Object.entries(ELEMENTS).filter(([id]) => !run.elements.includes(id as any)) : []; modal(`<div class="eyebrow">STAGE SECURED</div><h2>Choose one upgrade</h2><p>Score ${fmt(run.score ?? 0)} · Shield ${Math.ceil(run.shield)} · Scrap ${run.scrap} · ${synergy(run.elements) || 'Single element core'}</p><div class="grid">${opts.map(u => upgradeCard(u)).join('')}${elements.map(([id, e]) => `<button class="card" data-m="element-${id}"><span class="rarity">SECOND ELEMENT</span><h3>${e.name}</h3><p>${e.description}</p><p>${synergy([...run.elements, id as any])}</p></button>`).join('')}</div>${!opts.length ? '<button data-m="supply">SUPPLY CACHE · +20 SCRAP</button>' : ''}`, { ...Object.fromEntries(opts.map(u => [`u-${u.id}`, () => { run.upgrades[u.id] = (run.upgrades[u.id] ?? 0) + 1; if (u.id === 'shield')
+function upgradeScreen() { const run = progress.run!; const opts = (run.offers ?? choices(run,0,run.mode!=='daily' && progress.city.levels[2]>=2?4:3).map(u => u.id)).map(id => UPGRADES.find(u => u.id === id)).filter((u): u is UpgradeDef => !!u); const elements = run.elements.length < 2 ? Object.entries(ELEMENTS).filter(([id]) => !run.elements.includes(id as any)) : []; modal(`<div class="eyebrow">STAGE SECURED</div><h2>Choose one upgrade</h2><p>Score ${fmt(run.score ?? 0)} · Shield ${Math.ceil(run.shield)} · Scrap ${run.scrap} · ${synergy(run.elements) || 'Single element core'}</p><div class="grid">${opts.map(u => upgradeCard(u)).join('')}${elements.map(([id, e]) => `<button class="card" data-m="element-${id}"><span class="rarity">SECOND ELEMENT</span><h3>${e.name}</h3><p>${e.description}</p><p>${synergy([...run.elements, id as any])}</p></button>`).join('')}</div>${!opts.length ? '<button data-m="supply">SUPPLY CACHE · +20 SCRAP</button>' : ''}`, { ...Object.fromEntries(opts.map(u => [`u-${u.id}`, () => { run.upgrades[u.id] = (run.upgrades[u.id] ?? 0) + 1; if (u.id === 'shield')
             run.shield += 10; audio.cue('ability'); nextStage(); }])), ...Object.fromEntries(elements.map(([id]) => [`element-${id}`, () => { run.elements.push(id as any); audio.cue('ability'); nextStage(); }])), supply: () => { run.scrap += 20; nextStage(); } }); }
 function shop() { const run = progress.run!, repairCost = Math.ceil(40 * (1 - .2 * (run.upgrades.repair ?? 0))), reroll = 15 + 15 * (run.shopRerolls ?? 0); const offers = (run.offers ?? []).map(id => UPGRADES.find(u => u.id === id)).filter((u): u is UpgradeDef => !!u); modal(`<div class="eyebrow">CARRIER DOWN · FIELD DEPOT</div><h2>Refit before the next region</h2><p>SCRAP ${run.scrap} · SHIELD ${Math.ceil(run.shield)}/${maxShield(run)}</p><div class="grid"><button class="card" data-m="repair" ${run.scrap < repairCost || run.shield >= maxShield(run) ? 'disabled' : ''}><h3>Repair +35</h3><p>${repairCost} scrap · capped at maximum shield</p></button><button class="card" data-m="kit" ${run.scrap < 30 || run.consumable ? 'disabled' : ''}><h3>Portable repair kit</h3><p>30 scrap · activate in battle for +25 shield. Carry one.</p></button>${!run.shopBought ? offers.map(u => `<button class="card r-${u.rarity}" data-m="buy-${u.id}" ${run.scrap < 60 ? 'disabled' : ''}><span class="rarity">${u.rarity} · 60 SCRAP</span><h3>${u.name}</h3><p>${u.description}</p></button>`).join('') : '<p>Upgrade purchased.</p>'}</div><div class="actions"><button data-m="reroll" ${run.scrap < reroll || run.shopBought ? 'disabled' : ''}>REROLL · ${reroll}</button><button class="primary" data-m="continue">DEPLOY STAGE ${run.stage + 1}</button><button data-m="home">SAVE & COMMAND</button></div>`, { repair: () => { if (buy(run, 'repair')) {
         persist();
@@ -77,7 +86,7 @@ function shop() { const run = progress.run!, repairCost = Math.ceil(40 * (1 - .2
         } shop(); }])), reroll: () => { if (run.scrap >= reroll && !run.shopBought) {
         run.scrap -= reroll;
         run.shopRerolls = (run.shopRerolls ?? 0) + 1;
-        run.offers = choices(run, run.shopRerolls * 7919).map(u => u.id);
+        run.offers = choices(run, run.shopRerolls * 7919,progress.city.levels[2]>=2?4:3).map(u => u.id);
         persist();
     } shop(); }, continue: nextStage, home }); }
 function upgradeCard(u: UpgradeDef) { return `<button class="card upgrade r-${u.rarity}" data-m="u-${u.id}"><span class="rarity">${u.rarity} · RANK ${((progress.run!.upgrades[u.id] ?? 0) + 1)}/${u.maxRank}</span><h3>${u.name}</h3><p>${u.description}</p></button>`; }
@@ -88,7 +97,7 @@ function results(title: string) {
     audio.mode = 'menu';
     game?.destroy(true);
     game = undefined;
-    const run = progress.run!, score = run.score ?? 0, key = `score:${run.mode}`, previous = progress.records[key] ?? 0, record = score > previous;
+    const run = progress.run!, score = run.score ?? 0, key = run.operation ? `sortie:${run.stage}` : `score:${run.mode}`, previous = progress.records[key] ?? 0, record = score > previous;
     if (record)
         progress.records[key] = score;
     settle(progress, run.rescued ?? 0);
@@ -96,22 +105,40 @@ function results(title: string) {
     progress.rank = 1 + Math.floor(progress.xp / 120);
     progress.run = undefined;
     persist();
-    shell(`<section class="panel"><div class="eyebrow">AFTER-ACTION REPORT · ${MODE_NAMES[run.mode]}</div><h2>${title}</h2><div class="scoreline ${record ? 'record' : ''}"><span>${record ? 'NEW RECORD' : 'SCORE'}</span><b>${fmt(score)}</b><small>${record ? (previous ? `PREVIOUS BEST ${fmt(previous)}` : 'FIRST RECORDED RUN') : `BEST ${fmt(previous)}`}</small></div><div class="grid stats"><div class="card"><h3>STAGE</h3><p>${run.stage}</p></div><div class="card"><h3>SERVICE XP</h3><p>${progress.xp} · RANK ${progress.rank}</p></div><div class="card"><h3>RESCUED THIS RUN</h3><p>${run.rescued ?? 0}</p></div></div><div class="actions" style="margin-top:16px"><button class="primary" data-a="again">RUN IT BACK</button><button data-a="home">RETURN TO COMMAND</button></div></section>`);
-    bind({ home, again: () => shipSelect(run.mode) });
+    shell(`<section class="panel"><div class="eyebrow">AFTER-ACTION REPORT · ${MODE_NAMES[run.mode]}</div><h2>${title}</h2><div class="scoreline ${record ? 'record' : ''}"><span>${record ? 'NEW RECORD' : 'SCORE'}</span><b>${fmt(score)}</b><small>${record ? (previous ? `PREVIOUS BEST ${fmt(previous)}` : 'FIRST RECORDED RUN') : `BEST ${fmt(previous)}`}</small></div><div class="grid stats"><div class="card"><h3>STAGE</h3><p>${run.stage}</p></div><div class="card"><h3>SERVICE XP</h3><p>${progress.xp} · RANK ${progress.rank}</p></div><div class="card"><h3>RESCUED THIS RUN</h3><p>${run.rescued ?? 0}</p></div></div><div class="actions" style="margin-top:16px"><button class="primary" data-a="again">RUN IT BACK</button><button data-a="city">CITY · ${progress.city.funds} ALLOY</button><button data-a="home">RETURN TO COMMAND</button></div></section>`);
+    bind({ home, city:()=>city(), again: () => shipSelect(run.mode, run.operation?operations.findIndex(op=>op[1]===run.stage):undefined) });
 }
 function ending() { progress.campaignBest = 20; if (!progress.unlocks.includes('endless'))
     progress.unlocks.push('endless'); persist(); results('CITADEL PRIME DESTROYED'); }
 function modal(html: string, actions: Record<string, () => void>) { closeModal(); document.body.insertAdjacentHTML('beforeend', `<div class="modal"><section class="panel">${html}</section></div>`); document.querySelectorAll<HTMLElement>('[data-m]').forEach(x => x.onclick = () => actions[x.dataset.m!]?.()); }
 function closeModal() { document.querySelector('.modal')?.remove(); }
-function city(site = 0) {
-    shell(cityView(progress,site));
+function city(site = 0, slot=0, constructing=false, scroll=0) {
+    shell(cityView(progress,site,slot,constructing));
+    const panel=document.querySelector<HTMLElement>('.screen')!;
+    panel.scrollTop=scroll;
+    const refresh=(newSlot=slot)=>city(site,newSlot,false,panel.scrollTop);
+    document.querySelectorAll<HTMLButtonElement>('[data-service]').forEach(button=>button.onclick=()=>{
+        const id=button.dataset.service!, i=Number(id.slice(-1));
+        if(id.startsWith('op') && !progress.run && i<progress.city.levels[7])return shipSelect('quick',i);
+        if(id.startsWith('ship'))return refresh(i);
+        const apply=()=>{
+            closeModal();
+            if(!serviceAction(progress,slot,id))return;
+            refresh();
+            persist();
+            audio.cue('power');
+        };
+        if(id.startsWith('recycle')){
+            modal('<h2>Recycle blueprint?</h2><p>All ranks will be dismantled and removed from every ship.</p><button data-m="accept">RECYCLE</button> <button data-m="cancel">CANCEL</button>',{accept:apply,cancel:closeModal});
+        }else apply();
+    });
     bind({
         back: home,
         fight: () => progress.run ? resumeRun() : modeSelect(),
         build: () => {
             if (!build(progress.city,site)) return;
+            city(site,slot,true,panel.scrollTop);
             persist();
-            city(site);
             audio.cue('victory');
         }
     });

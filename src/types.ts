@@ -71,6 +71,7 @@ export interface RunState {
     elements: Element[];
     seed: number;
     claimed: string[];
+    operation?: boolean;
     phase?: 'battle' | 'upgrade' | 'shop';
     offers?: string[];
     shopBought?: boolean;

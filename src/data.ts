@@ -1,5 +1,5 @@
 import type { Element, EnemyType, PowerId, ShipDef, StageDef, UpgradeDef } from './types';
-export const VERSION = '0.5.0-dev';
+export const VERSION = '0.5.0';
 export const VERSION_NAME = 'REBIRTH';
 export const SHIPS: ShipDef[] = [
     { id: 'guardian', name: 'GUARDIAN', width: 94, speed: 360, ability: 'Aegis Field', description: 'Balanced. Catches one lost core for 6s.', unlockRank: 1 },

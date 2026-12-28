@@ -85,7 +85,7 @@ export function impact(t: Target, r: RunState, now: number, charged: boolean, pr
     return out;
 }
 export function available(r: RunState) { return UPGRADES.filter(u => rank(r, u.id) < u.maxRank && (u.id !== 'apex' || r.elements.length === 2) && (!u.prereq || !!r.upgrades[u.prereq] || r.elements.some(e => u.prereq === `element-${e}`)) && (!['barrier', 'overdrive', 'hold'].includes(u.id) || ({ barrier: 'guardian', overdrive: 'striker', hold: 'magnetar' }[u.id] === r.ship))); }
-export function choices(r: RunState, salt = 0) { const rng = new RNG(r.seed + r.stage * 997 + salt), pool = available(r), out = []; while (pool.length && out.length < 3) {
+export function choices(r: RunState, salt = 0, limit = 3) { const rng = new RNG(r.seed + r.stage * 997 + salt), pool = available(r), out = []; while (pool.length && out.length < limit) {
     const weights = pool.map(u => ({ COMMON: 6, RARE: 3, EPIC: 1 }[u.rarity]) * (u.tags.some(t => r.elements.includes(t as Element)) ? 1.3 : 1));
     let n = rng.next() * weights.reduce((a, b) => a + b, 0), i = 0;
     while (i < weights.length - 1 && n >= weights[i])
