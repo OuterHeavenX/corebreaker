@@ -4,4 +4,4 @@
 - Phase 1 implemented for testing in 375c30a. Moving-frame paddle sweeps, deterministic aim and banking preview, Magnetar hold, perfect returns, Surge, sound and ship detailing. Hardware, subjective tuning and more physics coverage outstanding.
 - Phase 2 in progress at 7cbf28f and later. Haven has ten selectable districts, 50 upgrades, persistent funds, old milestone credits, building art, windows, scaffolding and train/drone movement. Benefits are first-pass numerical effects. See KNOWN_LIMITATIONS.md.
 - Early release engineering includes offline asset installation and automated browser smoke tests.
-- Phases 3–8 remain open. No public release or approval yet.
+- Phases 3–8 remain open. The owner authorized publishing completed phases to main. Impact 0.4.0 is the first release in this sequence.
