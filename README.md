@@ -2,6 +2,10 @@
 
 Original portrait-first paddle defense game built with TypeScript, Phaser 3, and Vite.
 
+## Titans 0.8.0
+
+Choose New Run → Titan Hunt → Picket Lance for the shortest fight. Aim for the lower locks first. Destroy red guns to reduce incoming fire. Once the reactor opens, watch for the faster final phase below 45% health.
+
 ## Evolution 0.7.0
 
 Open Evolution to track recipes and customize the fleet. For a first discovery, choose Fire, add Lightning after stage one and accept Plasma Storm after the second clear. At full Surge, use Ultimate while the core is in play. See GAME_DESIGN.md for the six ship powers.

@@ -1,5 +1,5 @@
-# Next session — Phase 5, Titans
+# Next session — Phase 6, Frontiers
 
-Start from merged 0.7.0 main. Sync claude/corebreaker-2-ascension. Run npm ci, npm test and npm run build. See TEST_RESULTS.md for the Chromium checks.
+Start at merged Titans main. Sync claude/corebreaker-2-ascension. Run npm ci, npm test and npm run build. Read TEST_RESULTS.md and run the Chromium checks.
 
-Replace the four shared boss encounters and design the four new encounters before Frontiers adds the remaining chapters. Include minibosses, elite and secret encounters, intros, dynamic music, destruction and exclusive loot. Keep core rebounds central. Check each phase against all sixteen effects in src/flight.ts and six ultimates. Preserve ship and recipe ID order, the stage reward ledger, both mount systems and saved synthesis choices. Test old save imports, five-core stress and offline resume. Verify the deployed bundle after publishing.
+Design eight chapters of ten authored stages with a branching map, side missions, ratings, story, environments and replay rewards. Preserve Titan Hunt as a standalone mode. Keep the persisted titan IDs in src/titans.ts stable. Assign explicit encounter IDs to stages before changing the current five-stage boss cadence. Audit stage modulo logic throughout game, city, salvage, results and saves. Migrate current campaign records, in-progress runs and orbital sorties without changing existing unlocks or duplicating rewards. Keep Daily and Quick Defense independent. Recheck every hunt, targeting, offline resume, old saves and Pages deployment.

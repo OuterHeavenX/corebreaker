@@ -1,10 +1,10 @@
-# Evolution 0.7.0
+# Titans 0.8.0
 
 - Mobile testing uses Chromium touch emulation. Physical Safari, Android, Deck, gamepad navigation, speakers and sustained GPU performance remain unverified.
 - Item art uses six illustrated slot silhouettes with model-specific engraving and rarity colors. Inventory and pity counters are local. Inventory has no automatic sale or size cap. Export periodically and watch for storage warnings. A browser storage quota can prevent saving.
 - Dismantling is permanent. Rebirth blueprint mounts remain separate. Phoenix resets on stage retry as does the combat simulation. Actual player difficulty and economy pacing need playtesting.
 - Recovery now prompts for import or explicit reset if both available copies fail validation. Keep exported backups before switching hosts.
-- The new fleet and recipes need human balance feedback. The four original boss encounters remain until Titans.
+- The new fleet and recipes need human balance feedback. Leviathan through The Ascendant are available in Titan Hunt pending the expanded campaign. Boss music uses short phase-responsive synthesized motifs on the existing soundtrack engine. Destruction uses a shared timed sequence with per-boss blast trajectories, colors and pitch.
 
 ## Historical notes before Arsenal
 
