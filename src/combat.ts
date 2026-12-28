@@ -16,6 +16,7 @@ export interface Target {
     boss: boolean;
 }
 export interface HitResult {
+    critical?: boolean;
     damage: number;
     burst: number;
     chains: number;
@@ -28,7 +29,8 @@ export function impact(t: Target, r: RunState, now: number, charged: boolean, pr
     let damage = (1 + rank(r, 'damage') * .2) * (charged ? 1.5 + .25 * rank(r, 'charge') : 1);
     if (has('kinetic'))
         damage *= 1.2;
-    if (precision && roll < Math.min(.75, (has('kinetic') ? .15 : 0) + rank(r, 'crit') * .15))
+    const critical = precision && roll < Math.min(.75, (has('kinetic') ? .15 : 0) + rank(r, 'crit') * .15);
+    if (critical)
         damage *= 2;
     if (wasFrozen)
         damage *= 1 + rank(r, 'shatter') * .35;
@@ -47,7 +49,7 @@ export function impact(t: Target, r: RunState, now: number, charged: boolean, pr
         t.burn = now + 3 + rank(r, 'burn') * 1.5;
         t.burnPower = .45;
     }
-    const out: HitResult = { damage, burst: 0, chains: has('lightning') ? 1 + rank(r, 'chain') : 0, plasma: false, pierce: 0, proc: '' };
+    const out: HitResult = { critical,damage, burst: 0, chains: has('lightning') ? 1 + rank(r, 'chain') : 0, plasma: false, pierce: 0, proc: '' };
     if (now >= t.procAt && r.elements.length === 2) {
         const name = synergyName(r.elements);
         let triggered = false;

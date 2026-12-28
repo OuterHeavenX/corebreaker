@@ -1,3 +1,4 @@
+import {paint} from './evolution';
 import type {Progress} from './types';
 import {fleet,paints,parts,forged,partCost,forge,fit,trade,operations,colors} from './city';
 import {SHIPS} from './data';
@@ -28,7 +29,7 @@ export function services(p:Progress,site:number,slot:number){
     }).join('');
     if(site===6){
         const ship=SHIPS[slot],part=c.fit?.[slot]??-1;
-        const color=colors[c.paint??0]||[0x4eeaff,0xff7045,0xb499ff][slot];
+        const color=paint(p,ship.id)||[0x4eeaff,0xff7045,0xb499ff,0xdc6fff,0xf6cc46,0x62ffab][slot];
         html+=fleet(p).map((id,i)=>button('ship'+i,id.toUpperCase(),slot===i)).join('');
         html+=`<svg class="preview" viewBox="0 0 150 44" aria-hidden="true">
         <g transform="translate(75 0) scale(${ship.width/94} 1)" stroke="#b5e2ff">

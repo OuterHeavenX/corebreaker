@@ -241,3 +241,59 @@ for(const stage of [1,10,20]){
         expect(clear.mock.calls.length+over.mock.calls.length).toBeLessThanOrEqual(1);
     });
 }
+
+import {recipes} from './evolution';
+import {ships} from './city';
+describe('Evolution effects',()=>{
+    for(const [i,[name]] of recipes.entries()){
+        it(name+' triggers against boss armor and respects reactor protection',()=>{
+            const {s,run}=battle(5);
+            run.evolved=[i];
+            const plate=s.enemies.find(e=>e.role==='plate')!;
+            const core=s.enemies.find(e=>e.role==='core')!;
+            const hp=core.hp;
+            s.launch();s.splitCores();
+            const b=s.balls[1];
+            b.precision=true;b.charged=true;b.seismic=true;
+            s.flight.precise=1;s.impacts=60;plate.frozen=2;
+            const extra=s.flight.onHit(plate,b,true);
+            if(i===4)s.flight.discharge();
+            if(i===13)s.flight.collect();
+            if(i===10)s.applyDamage(plate,99,true);
+            expect(s.flight.ready[i]).toBeGreaterThan(0);
+            expect(extra>0||plate.hp<plate.max||!!s.flight.field).toBe(true);
+            expect(core.hp).toBe(hp);
+            expect(s.balls.length).toBeLessThanOrEqual(5);
+        });
+    }
+    for(const ship of ships){
+        it(ship+' spends one meter on its ultimate',()=>{
+            const {s,run}=battle();
+            run.ship=ship;s.launch();s.shield=50;s.energy=100;s.launch();
+            expect(s.energy).toBe(0);
+            expect(s.flight.active).toBe(true);
+            const time=s.flight.until;
+            s.launch();expect(s.flight.until).toBe(time);
+            s.step(1/120);
+            if(ship==='guardian')expect(s.wallUntil).toBe(9);
+            if(ship==='striker')expect(s.flight.shots).toBe(1);
+            if(ship==='magnetar')expect(s.enemies[0].frozen).toBeGreaterThan(5);
+            if(ship==='phantom'){
+                const b=s.balls[0];
+                Object.assign(b,{x:s.flight.mirrorCenters()[0],y:650,vx:0,vy:400});
+                s.moveBall(b,.05);expect(b.vy).toBeLessThan(0);
+            }
+            if(ship==='titan')expect(s.balls[0].r).toBe(14);
+            if(ship==='engineer'){expect(s.bolts.length).toBe(2);expect(s.shield).toBe(51)}
+            s.clock=time+.01;expect(s.flight.active).toBe(false);
+        });
+    }
+    it('new active abilities apply and respect cooldowns',()=>{
+        for(const ship of ['phantom','titan','engineer'] as const){
+            const {s,run}=battle();run.ship=ship;s.shield=40;s.ability();s.ability();
+            if(ship==='phantom'){s.damage(10,'test');expect(s.shield).toBe(40)}
+            if(ship==='titan'){s.hitPaddle(s.balls[0]);expect(s.balls[0].charged).toBe(true)}
+            if(ship==='engineer'){expect(s.shield).toBe(52);expect(s.blasterUntil).toBe(4)}
+        }
+    });
+});

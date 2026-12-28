@@ -1,3 +1,5 @@
+import {Flight} from './flight';
+import {mastery,paint,hulls} from './evolution';
 import {loadout} from './arsenal';
 import { equipped, colors } from './city';
 import { launchVector, bankX, paddleContact, ReturnTiming } from './impact';
@@ -34,7 +36,8 @@ const MOD_LABEL: Record<string, string> = { moving: 'MOVING FORMATION', barrier:
 const MOD_TOAST: Record<string, string> = { moving: 'THE FORMATION IS MOVING', barrier: 'STEEL BUMPERS DEFLECT THE CORE', plasma: 'PLASMA LANES · KEEP MOVING', portal: 'PORTALS RELOCATE THE CORE', gravity: 'A GRAVITY WELL BENDS THE CORE', blackout: 'BLACKOUT · THE CORE LIGHTS THE WAY' };
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
-type Ball = {
+export type Ball = {
+    seismic?: boolean;
     x: number;
     y: number;
     vx: number;
@@ -54,7 +57,8 @@ type Ball = {
     portalAt: number;
     trail: number[];
 };
-type Enemy = Target & {
+export type Enemy = Target & {
+    liveWire?:number;
     x: number;
     y: number;
     baseX: number;
@@ -99,6 +103,8 @@ type Floater = { view: Phaser.GameObjects.Text; life: number };
 
 export class BattleScene extends Phaser.Scene {
     host!: Host;
+    flight=new Flight(this);
+    veteran=0;
     stage!: StageDef;
     rng!: RNG;
     paddle!: Phaser.GameObjects.Rectangle;
@@ -209,11 +215,13 @@ export class BattleScene extends Phaser.Scene {
 
     init(h: Host) {
         this.host = h;
+        this.flight=new Flight(this);
+        this.veteran=h.run.mode==='daily'?0:mastery(h.progress,h.run.ship);
         this.stage = STAGES[(h.run.stage - 1) % 20];
         this.rng = new RNG(h.run.seed + h.run.stage);
         this.kit=loadout(h.progress,h.run.ship,h.run.mode==='daily');
         this.shield=Math.min(h.run.shield,maxShield(h.run));
-        this.energy = Math.floor(this.kit.mods[17])+this.district(4)*3 + this.rig(2)*5;
+        this.energy = this.veteran+Math.floor(this.kit.mods[17])+this.district(4)*3 + this.rig(2)*5;
         this.scrap = h.run.scrap;
         this.score = this.shownScore = h.run.score ?? 0;
         this.net = rank(h.run, 'catch');
@@ -254,7 +262,7 @@ export class BattleScene extends Phaser.Scene {
         const ship = SHIPS.find(x => x.id === this.host.run.ship)!;
         this.baseWidth = Math.min(160, ship.width * (1 + this.bonus(13) + .03*this.rig(1) + .12 * this.u('wide')) * (s.assistWidth ? 1.2 : 1));
         if ((this.textures as any)?.createCanvas)
-            buildTextures(this, { ship: ship.id, paint: colors[this.host.progress.city.paint??0], width: this.baseWidth, region, W, H, restored: this.host.progress.rescues > 5 });
+            buildTextures(this, { ship: ship.id, paint: paint(this.host.progress,ship.id), width: this.baseWidth, region, W, H, restored: this.host.progress.rescues > 5 });
         // Backdrop: nebula, three parallax star layers, city skyline
         this.add.image(W / 2, H / 2, 'bg').setDisplaySize(W, H).setDepth(0);
         this.stars = Array.from({ length: 70 }, (_, i) => ({ x: (i * 197 + 31) % W, y: TOP + (i * 131) % (H - TOP - 60), layer: i % 7 === 0 ? 2 : i % 3 === 0 ? 1 : 0, tint: i % 5 === 0 ? tone : 0xffffff }));
@@ -443,6 +451,7 @@ export class BattleScene extends Phaser.Scene {
         if (!this.held) {
             if (this.energy >= 100) {
                 this.energy = 0;
+                this.flight.ultimate();
                 this.overUntil = Math.max(this.clock, this.overUntil) + 4;
                 this.ring(this.paddle.x, PY, 0xffad47, 110);
                 audio.cue('power');
@@ -478,6 +487,9 @@ export class BattleScene extends Phaser.Scene {
         this.abilityReady = this.clock + 18 * (1-this.bonus(16)) * (1 - .15 * this.u('cooldown')) * (1 - .03 * this.district(4));
         const ship = this.host.run.ship;
         this.abilityUntil = this.clock + (ship === 'striker' ? 8 + 2 * this.u('overdrive') : 6);
+        if(ship==='phantom') this.invulnerable=Math.max(this.invulnerable,this.clock+3);
+        if(ship==='titan')this.wideUntil=Math.max(this.wideUntil,this.clock+6);
+        if(ship==='engineer'){this.flight.heal(12);this.blasterUntil=Math.max(this.blasterUntil,this.clock+4)}
         if (ship === 'magnetar') {
             const b = this.balls[0];
             if (b) {
@@ -570,6 +582,7 @@ export class BattleScene extends Phaser.Scene {
             this.addScore(50);
             this.ring(b.x, PY - 8, 0xffdf82, 50);
         }
+        this.flight.onReturn(b,perfect);
         const v = rebound(b.x, contactX, this.paddle.width, this.pv);
         const speed = Math.min(520, Math.max(this.baseSpeed, Math.hypot(b.vx, b.vy) * 1.012));
         b.vx = v.x * speed;
@@ -578,7 +591,7 @@ export class BattleScene extends Phaser.Scene {
         b.hits++;
         const offset = Math.abs(b.x - contactX) / (this.paddle.width / 2);
         b.precision = perfect || offset < .2 || offset > .72;
-        b.charged = perfect || (this.u('charge') > 0 && b.hits % 3 === 0) || (this.host.run.ship === 'striker' && b.precision);
+        b.charged = perfect || (this.flight.ship==="titan" && this.clock<this.abilityUntil) || (this.u('charge') > 0 && b.hits % 3 === 0) || (this.host.run.ship === 'striker' && b.precision);
         if (this.u('edge') && offset > .72)
             b.pierce = this.u('edge');
         // A core that has rallied for six seconds without touching a target gets a quiet assist off the paddle.
@@ -644,10 +657,17 @@ export class BattleScene extends Phaser.Scene {
         damage*=1+this.bonus(0)+(b.perfect?this.bonus(10):0)+(b.precision?this.bonus(12):0)
             +(b.charged?this.bonus(31):0)+(e.role?this.bonus(29):0)
             +(this.balls.length>1?this.bonus(30):0)+(this.host.run.elements.length?this.bonus(2):0);
-        if(this.chance(1)){
+        const gearCrit=this.chance(1);
+        if(gearCrit){
             damage*=1.5+this.bonus(20);
             this.float(e.x,e.y-12,'CRIT','#ffe493');
         }
+        damage*=1+.01*this.veteran;
+        if(this.flight.ship==='titan'){
+            if(armored)damage*=1.2;
+            if(this.flight.active){damage*=1.65;e.armor=0;}
+        }
+        damage+=this.flight.onHit(e,b,gearCrit||!!out.critical);
         if(armored && this.chance(3)){ e.armor=0; damage*=1.35; }
         if(e.burn>this.clock)e.burn+=3*this.bonus(23);
         if(this.chance(24))e.frozen=Math.max(e.frozen,this.clock+1);
@@ -740,6 +760,10 @@ export class BattleScene extends Phaser.Scene {
             this.drop(e.x, e.y, 'power');
         else if (roll < .45)
             this.drop(e.x, e.y, 'scrap');
+        if(direct && (e.liveWire??0)>this.clock && this.flight.trigger(10,.35)){
+            this.arc(e.x,e.y,e.x+24,e.y-12);
+            this.explode(e.x,e.y,82,1.9,e.id);
+        }
         if(direct && e.frozen>this.clock && this.kit.models.has(41)){
             this.burst(e.x,e.y,0xa4faff,14);
             this.explode(e.x,e.y,75,1.8,e.id);
@@ -842,7 +866,7 @@ export class BattleScene extends Phaser.Scene {
         if (id === 'overcharge')
             this.overUntil = this.clock + p.seconds*(1+this.bonus(26));
         if (id === 'barrier')
-            this.wallUntil = this.clock + p.seconds*(1+this.bonus(26)+(id==='barrier'?this.bonus(8):0));
+            this.wallUntil = Math.max(this.wallUntil,this.clock + p.seconds*(1+this.bonus(26)+this.bonus(8)));
         this.addScore(100);
         audio.cue('power');
         this.ring(this.paddle.x, PY, p.color, 60);
@@ -965,6 +989,15 @@ export class BattleScene extends Phaser.Scene {
                 this.host.onPause();
             this.padPause = !!pad.buttons[9]?.pressed;
         }
+        this.flight.pulse(dt);
+        if(this.flight.ship==='titan'){
+            const radius=this.flight.active?14:this.opts.largeCore?9:6;
+            for(const b of this.balls)if(b.r!==radius){
+                b.r=radius;b.view.setDisplaySize(radius*2.7,radius*2.7);
+                b.x=Phaser.Math.Clamp(b.x,LEFT+radius,RIGHT-radius);
+                b.y=Math.max(TOP+radius,b.y);
+            }
+        }
         const wanted = Math.min(200, this.baseWidth * (this.clock < this.wideUntil ? 1.4 : 1));
         if (Math.abs(this.paddle.width - wanted) > .5) {
             const next = this.paddle.width + Phaser.Math.Clamp(wanted - this.paddle.width, -220 * dt, 220 * dt);
@@ -1003,7 +1036,7 @@ export class BattleScene extends Phaser.Scene {
         if (!this.held && !this.collectUntil) {
             this.enemyStep(dt);
             this.hazardStep(half);
-            if (this.clock < this.blasterUntil && this.clock >= this.nextBolt && this.bolts.length < 24) {
+            if (this.clock < this.blasterUntil && this.clock >= this.nextBolt && this.bolts.length <= 22) {
                 this.nextBolt = this.clock + .2;
                 this.bolts.push({ x: this.paddle.x - half * .7, y: PY - 12 }, { x: this.paddle.x + half * .7, y: PY - 12 });
                 audio.cue('bolt');
@@ -1031,7 +1064,8 @@ export class BattleScene extends Phaser.Scene {
                 else if (d.kind === 'power' && d.power)
                     this.applyPower(d.power);
                 else {
-                    this.scrap += this.district(3) + Math.round(8 * (1 + this.bonus(27) + .2 * this.u('scrap')));
+                    this.flight.collect();
+                    this.scrap += (this.flight.ship==='engineer'?2:0) + this.district(3) + Math.round(8 * (1 + this.bonus(27) + .2 * this.u('scrap')));
                     this.addScore(20);
                     audio.cue('scrap');
                 }
@@ -1061,6 +1095,7 @@ export class BattleScene extends Phaser.Scene {
                 b.y = 800;
             }
             else if (Math.abs(b.y - PY) < 12 && Math.abs(b.x - this.paddle.x) < half + 5) {
+                this.flight.discharge();
                 if (this.district(5) && this.clock>=this.turretReady) {
                     this.turretReady=this.clock+32-3*this.district(5);
                     this.ring(b.x,b.y,0x50fff2,40);
@@ -1227,6 +1262,11 @@ export class BattleScene extends Phaser.Scene {
                 consider({ time: (TOP + b.r - b.y) / b.vy, nx: 0, ny: 1 });
             if (b.vy > 0) {
                 consider(paddleContact(b, this.paddle.x, this.paddle.width, this.pv * shipDt / dt, PY, remaining));
+                if(this.flight.active && this.flight.ship==='phantom'){
+                    for(const x of this.flight.mirrorCenters()){
+                        consider(paddleContact(b,x,this.paddle.width*.68,this.pv*shipDt/dt,PY,remaining));
+                    }
+                }
                 if (this.clock < this.wallUntil && b.y <= WALL_Y - b.r)
                     consider({ time: (WALL_Y - b.r - b.y) / b.vy, nx: 0, ny: -1, wall: true });
             }
@@ -1268,6 +1308,7 @@ export class BattleScene extends Phaser.Scene {
                         b.through = e.id;
                 }
                 else if (h.wall) {
+                    this.flight.discharge();
                     audio.cue('wall');
                     this.burst(b.x, WALL_Y, 0x8cff9e, 6);
                     this.flashAt(b.x, WALL_Y, 0x8cff9e, 26);
@@ -1422,9 +1463,10 @@ export class BattleScene extends Phaser.Scene {
                 glow.fillRect(x ? W - 4 : 0, TOP, 4, H - TOP);
             }
         }
+        this.flight.draw();
         // Cores: white-hot centre, coloured halo, comet trail
         for (const b of this.balls) {
-            const color = b.charged ? 0xffd568 : over ? 0xff8a3c : b.color, halo = b.r * (over ? 11 : b.charged ? 9.5 : 8) * (1 + .06 * Math.sin(now * 20));
+            const color = this.flight.has(5)&&b!==this.balls[0]?0xff6127:b.charged ? 0xffd568 : over ? 0xff8a3c : b.color, halo = b.r * (over ? 11 : b.charged ? 9.5 : 8) * (1 + .06 * Math.sin(now * 20));
             b.view.setPosition(b.x, b.y);
             b.glow.setPosition(b.x, b.y).setTint(color).setDisplaySize(halo, halo);
             if (motion && !this.held) {
@@ -1769,9 +1811,10 @@ export class BattleScene extends Phaser.Scene {
             const cd = Math.max(0, Math.ceil(this.abilityReady - this.clock));
             const launch = document.querySelector<HTMLButtonElement>('[data-launch]');
             const status = this.held ? (this.fullCharge ? 'FIRE' : this.holdUntil ? 'CHARGING' : 'LAUNCH')
-                : this.energy === 100 ? 'SURGE' : 'SURGE ' + Math.floor(this.energy) + '%';
+                : this.energy === 100 ? 'ULTIMATE' : 'SURGE ' + Math.floor(this.energy) + '%';
             if (launch && launch.textContent !== status) {
                 launch.textContent = status;
+                launch.classList.toggle('charged',status==='ULTIMATE');
                 launch.disabled = !this.held && this.energy < 100;
             }
             const feedback = this.clock < this.perfectUntil ? 'PERFECT  +50' : this.held ?
@@ -1779,6 +1822,7 @@ export class BattleScene extends Phaser.Scene {
                 'PERFECT ×' + this.perfects;
             this.hud.setText(feedback + '\n' + this.host.run.elements.join(' + ').toUpperCase());
             const timers: [string, number][] = [[POWERS.wide.label, this.wideUntil], [POWERS.blaster.label, this.blasterUntil], [POWERS.overcharge.label, this.overUntil], [POWERS.barrier.label, this.wallUntil]];
+            if(this.flight.active)timers.unshift(['ULT',this.flight.until]);
             this.powerText.setText(timers.filter(([, until]) => until > this.clock).map(([label, until]) => `${label} ${Math.ceil(until - this.clock)}`).join('   '));
             this.shieldBar.width = 396 * Math.max(0, this.shield) / maxShield(this.host.run);
             this.shieldBar.setFillStyle(this.shield < 30 ? 0xff7755 : 0x55eaff);

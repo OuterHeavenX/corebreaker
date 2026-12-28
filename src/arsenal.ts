@@ -152,7 +152,7 @@ export function validArsenal(a: Arsenal, xp: number) {
     !a.skills.every((n) => int(n, 5)) ||
     spent(a) > level(xp) - 1 ||
     !Array.isArray(a.mounts) ||
-    a.mounts.length !== ships.length
+    ![3, ships.length].includes(a.mounts.length)
   )
     return false;
   const ids = new Map<number, number>();
