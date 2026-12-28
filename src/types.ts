@@ -48,6 +48,7 @@ export interface Settings {
     crisp?: boolean;
 }
 export interface Progress {
+    arsenal: import("./arsenal").Arsenal;
     city: import("./city").City;
     version: 2;
     xp: number;
@@ -72,6 +73,7 @@ export interface RunState {
     seed: number;
     claimed: string[];
     operation?: boolean;
+    gearShield?: number;
     phase?: 'battle' | 'upgrade' | 'shop';
     offers?: string[];
     shopBought?: boolean;

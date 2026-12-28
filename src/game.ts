@@ -1,3 +1,4 @@
+import {loadout} from './arsenal';
 import { equipped, colors } from './city';
 import { launchVector, bankX, paddleContact, ReturnTiming } from './impact';
 import Phaser from 'phaser';
@@ -42,6 +43,7 @@ type Ball = {
     color: number;
     view: Phaser.GameObjects.Image;
     glow: Phaser.GameObjects.Image;
+    perfect?: boolean;
     charged: boolean;
     precision: boolean;
     pierce: number;
@@ -209,8 +211,9 @@ export class BattleScene extends Phaser.Scene {
         this.host = h;
         this.stage = STAGES[(h.run.stage - 1) % 20];
         this.rng = new RNG(h.run.seed + h.run.stage);
-        this.shield = h.run.shield;
-        this.energy = this.district(4)*3 + this.rig(2)*5;
+        this.kit=loadout(h.progress,h.run.ship,h.run.mode==='daily');
+        this.shield=Math.min(h.run.shield,maxShield(h.run));
+        this.energy = Math.floor(this.kit.mods[17])+this.district(4)*3 + this.rig(2)*5;
         this.scrap = h.run.scrap;
         this.score = this.shownScore = h.run.score ?? 0;
         this.net = rank(h.run, 'catch');
@@ -219,6 +222,13 @@ export class BattleScene extends Phaser.Scene {
     }
 
     u(id: string) { return rank(this.host.run, id); }
+    kit!:ReturnType<typeof loadout>;
+    impacts=0;
+    aimedHits=0;
+    horizon=0;
+    revived=false;
+    bonus(key:number){return this.kit.mods[key]/100}
+    chance(key:number){return this.kit.mods[key]>0 && this.rng.next()<this.bonus(key)}
     turretReady = 0;
     evacSent = false;
     rig(index:number){
@@ -229,7 +239,7 @@ export class BattleScene extends Phaser.Scene {
         return this.host.run.mode === 'daily' ? 0 : this.host.progress.city.levels[index];
     }
     get opts() { return this.host.progress.settings; }
-    get baseSpeed() { return this.opts.assistSpeed ? 285 : 350; }
+    get baseSpeed() { return (this.opts.assistSpeed ? 285 : 350)*(1+this.bonus(21)); }
 
     create() {
         const s = this.opts, stage = this.host.run.stage, region = stageRegion(stage), loop = stageLoop(stage), tone = REGION_GLOW[region];
@@ -242,7 +252,7 @@ export class BattleScene extends Phaser.Scene {
         cam.setZoom(RES);
         cam.centerOn(W / 2, H / 2);
         const ship = SHIPS.find(x => x.id === this.host.run.ship)!;
-        this.baseWidth = Math.min(160, ship.width * (1 + .03*this.rig(1) + .12 * this.u('wide')) * (s.assistWidth ? 1.2 : 1));
+        this.baseWidth = Math.min(160, ship.width * (1 + this.bonus(13) + .03*this.rig(1) + .12 * this.u('wide')) * (s.assistWidth ? 1.2 : 1));
         if ((this.textures as any)?.createCanvas)
             buildTextures(this, { ship: ship.id, paint: colors[this.host.progress.city.paint??0], width: this.baseWidth, region, W, H, restored: this.host.progress.rescues > 5 });
         // Backdrop: nebula, three parallax star layers, city skyline
@@ -465,7 +475,7 @@ export class BattleScene extends Phaser.Scene {
         audio.unlock();
         if (this.done || this.clock < this.abilityReady)
             return;
-        this.abilityReady = this.clock + 18 * (1 - .15 * this.u('cooldown')) * (1 - .03 * this.district(4));
+        this.abilityReady = this.clock + 18 * (1-this.bonus(16)) * (1 - .15 * this.u('cooldown')) * (1 - .03 * this.district(4));
         const ship = this.host.run.ship;
         this.abilityUntil = this.clock + (ship === 'striker' ? 8 + 2 * this.u('overdrive') : 6);
         if (ship === 'magnetar') {
@@ -490,7 +500,16 @@ export class BattleScene extends Phaser.Scene {
     damage(amount: number, reason: string) {
         if (this.clock < this.invulnerable || this.done)
             return;
+        amount=Math.round(amount*(1-this.bonus(7))*100)/100;
         this.shield = Math.max(0, this.shield - amount);
+        if(!this.shield && this.kit.models.has(46) && !this.revived){
+            this.revived=true;this.shield=25;this.invulnerable=this.clock+2;
+            this.ring(this.paddle.x,PY,0xffa644,90);
+            this.host.toast('PHOENIX · 25 SHIELD');
+            audio.cue('ability');
+            this.sync();
+            return;
+        }
         this.invulnerable = this.clock + 1.2;
         audio.cue('damage');
         this.burst(this.paddle.x, PY, 0xff7250, 18);
@@ -541,8 +560,10 @@ export class BattleScene extends Phaser.Scene {
 
     hitPaddle(b: Ball, contactX = this.paddle.x) {
         const perfect = this.timing.consume(this.clock, b.x, contactX, this.paddle.width);
-        this.energy = Math.min(100, this.energy + this.district(4) + (perfect ? 25 : 6));
+        this.energy = Math.min(100, this.energy + (this.district(4) + (perfect ? 25 : 6))*(1+this.bonus(14)));
+        b.perfect=perfect;
         if (perfect) {
+            if(this.kit.models.has(42))this.horizon=this.clock+3;
             this.perfects++;
             this.perfectUntil = this.clock + .65;
             this.addCombo(b.x, PY - 70);
@@ -579,7 +600,7 @@ export class BattleScene extends Phaser.Scene {
     addCombo(x: number, y: number) {
         this.combo++;
         this.bestCombo = Math.max(this.bestCombo, this.combo);
-        this.comboUntil = this.clock + 3 * (1 + .35 * this.u('combo'));
+        this.comboUntil = this.clock + 3 * (1 + this.bonus(11) + .35 * this.u('combo'));
         this.comboPulse = this.viewClock;
         if (this.combo === 12 && !this.collectUntil) {
             this.banner('FEVER', 'KEEP THE COMBO ALIVE', 0xff9a3c, 650);
@@ -608,6 +629,7 @@ export class BattleScene extends Phaser.Scene {
             return;
         }
         this.lastProgress = this.clock;
+        const armored=e.armor>0;
         const out = impact(e, this.host.run, this.clock, b.charged, b.precision, this.rng.next());
         // Resonance applies once per charged direct hit, never on secondary hits.
         if (this.district(2)>=3 && b.charged && this.host.run.elements.length) {
@@ -618,6 +640,25 @@ export class BattleScene extends Phaser.Scene {
             if(elements.includes('kinetic'))out.pierce=Math.max(1,out.pierce);
         }
         let damage = out.damage * (1 + .04*this.rig(0)) * (this.host.run.elements.length ? 1 + .02 * this.district(2) : 1);
+        this.impacts++;
+        damage*=1+this.bonus(0)+(b.perfect?this.bonus(10):0)+(b.precision?this.bonus(12):0)
+            +(b.charged?this.bonus(31):0)+(e.role?this.bonus(29):0)
+            +(this.balls.length>1?this.bonus(30):0)+(this.host.run.elements.length?this.bonus(2):0);
+        if(this.chance(1)){
+            damage*=1.5+this.bonus(20);
+            this.float(e.x,e.y-12,'CRIT','#ffe493');
+        }
+        if(armored && this.chance(3)){ e.armor=0; damage*=1.35; }
+        if(e.burn>this.clock)e.burn+=3*this.bonus(23);
+        if(this.chance(24))e.frozen=Math.max(e.frozen,this.clock+1);
+        if(this.chance(35))out.pierce=Math.max(1,out.pierce);
+        if(b.precision && ++this.aimedHits%3===0 && this.kit.models.has(54)){
+            out.chains=Math.max(out.chains,3);damage*=1.25;
+        }
+        if(this.kit.models.has(36)&&this.impacts%10===0){
+            this.explode(e.x,e.y,85,2,e.id);damage+=2;
+        }
+        b.perfect=false;
         if (this.host.run.ship === 'striker' && this.clock < this.abilityUntil) {
             damage *= 2;
             e.armor = Math.max(0, e.armor - 1);
@@ -637,7 +678,7 @@ export class BattleScene extends Phaser.Scene {
         if (out.burst)
             this.explode(e.x, e.y, 65, out.burst, e.id);
         if (out.chains) {
-            const range = 100 * (1 + .25 * this.u('conductor')) + (e.type === 'conductive' ? 35 : 0);
+            const range = 100 * (1 + this.bonus(25) + .25 * this.u('conductor')) + (e.type === 'conductive' ? 35 : 0);
             const near = this.enemies.filter(x => x.alive && !x.solid && x.id !== e.id && Math.hypot(x.x - e.x, x.y - e.y) < range).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y)).slice(0, Math.min(5, out.chains));
             let previous = e;
             near.forEach((n, i) => {
@@ -695,10 +736,14 @@ export class BattleScene extends Phaser.Scene {
         }
         if (e.type === 'prison')
             this.drop(e.x, e.y, 'rescue');
-        else if (!e.role && !this.collectUntil && (roll < .1 || this.sincePower >= 11))
+        else if (!e.role && !this.collectUntil && (roll < .1 + this.bonus(34) || this.sincePower >= 11))
             this.drop(e.x, e.y, 'power');
         else if (roll < .45)
             this.drop(e.x, e.y, 'scrap');
+        if(direct && e.frozen>this.clock && this.kit.models.has(41)){
+            this.burst(e.x,e.y,0xa4faff,14);
+            this.explode(e.x,e.y,75,1.8,e.id);
+        }
         if (e.type === 'fuel' && direct)
             this.explode(e.x, e.y, 70 + 20 * this.u('blast'), 2, e.id);
         if (e.role) {
@@ -732,6 +777,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     explode(x: number, y: number, r: number, d: number, exclude: number) {
+        r*=1+this.bonus(4); d*=1+this.bonus(33);
         this.flashAt(x, y, 0xfff0c0, r * .7);
         this.flashAt(x, y, 0xff8a3c, r);
         this.ring(x, y, 0xffcb6c, r);
@@ -790,13 +836,13 @@ export class BattleScene extends Phaser.Scene {
                 this.splitCores();
         }
         if (id === 'wide')
-            this.wideUntil = this.clock + p.seconds;
+            this.wideUntil = this.clock + p.seconds*(1+this.bonus(26));
         if (id === 'blaster')
-            this.blasterUntil = this.clock + p.seconds;
+            this.blasterUntil = this.clock + p.seconds*(1+this.bonus(26));
         if (id === 'overcharge')
-            this.overUntil = this.clock + p.seconds;
+            this.overUntil = this.clock + p.seconds*(1+this.bonus(26));
         if (id === 'barrier')
-            this.wallUntil = this.clock + p.seconds;
+            this.wallUntil = this.clock + p.seconds*(1+this.bonus(26)+(id==='barrier'?this.bonus(8):0));
         this.addScore(100);
         audio.cue('power');
         this.ring(this.paddle.x, PY, p.color, 60);
@@ -896,7 +942,7 @@ export class BattleScene extends Phaser.Scene {
         this.clock += dt;
         if (this.done)
             return;
-        const speed = SHIPS.find(s => s.id === this.host.run.ship)!.speed * (1 + .1 * this.u('speed') + .02 * this.district(6));
+        const speed = SHIPS.find(s => s.id === this.host.run.ship)!.speed * (1 + this.bonus(22) + .1 * this.u('speed') + .02 * this.district(6));
         let axis = (this.keys.D.isDown || this.keys.RIGHT.isDown ? 1 : 0) - (this.keys.A.isDown || this.keys.LEFT.isDown ? 1 : 0);
         const pad = this.input.gamepad?.getPad(0);
         if (pad) {
@@ -967,8 +1013,8 @@ export class BattleScene extends Phaser.Scene {
         for (const d of [...this.drops]) {
             const collecting = !!this.collectUntil;
             d.y += dt * (collecting ? 260 : d.kind === 'power' ? 120 : 100);
-            const radius = 6 * this.district(8) + 35 * this.u('magnet') + (this.host.run.ship === 'magnetar' ? 55 : 0);
-            if (collecting)
+            const radius = this.kit.mods[15] + 6 * this.district(8) + 35 * this.u('magnet') + (this.host.run.ship === 'magnetar' ? 55 : 0);
+            if (collecting || this.clock<this.horizon)
                 d.x += Math.sign(this.paddle.x - d.x) * Math.min(Math.abs(this.paddle.x - d.x), 320 * dt);
             else if (d.y > 470 && Math.abs(d.x - this.paddle.x) < radius + half)
                 d.x += Math.sign(this.paddle.x - d.x) * Math.min(Math.abs(this.paddle.x - d.x), 140 * dt);
@@ -977,7 +1023,7 @@ export class BattleScene extends Phaser.Scene {
                     this.rescueCount++;
                     if (this.district(1)) this.shield = Math.min(maxShield(this.host.run),this.shield+this.district(1));
                     this.ring(d.x, PY, 0x66ffff, 50);
-                    this.scrap += Math.round(15 * (1 + .3 * this.u('rescue')));
+                    this.scrap += Math.round(15 * (1 + .3 * this.u('rescue')) + this.kit.mods[28]);
                     this.float(d.x, PY - 24, `+${this.addScore(250)}`, '#65f3ff');
                     audio.cue('rescue');
                     this.host.toast('RESCUE SECURED');
@@ -985,7 +1031,7 @@ export class BattleScene extends Phaser.Scene {
                 else if (d.kind === 'power' && d.power)
                     this.applyPower(d.power);
                 else {
-                    this.scrap += this.district(3) + Math.round(8 * (1 + .2 * this.u('scrap')));
+                    this.scrap += this.district(3) + Math.round(8 * (1 + this.bonus(27) + .2 * this.u('scrap')));
                     this.addScore(20);
                     audio.cue('scrap');
                 }
@@ -1020,6 +1066,9 @@ export class BattleScene extends Phaser.Scene {
                     this.ring(b.x,b.y,0x50fff2,40);
                     audio.cue('wall');
                     this.host.toast('HAVEN · SHOT INTERCEPTED');
+                } else if(this.chance(9)){
+                    this.ring(b.x,b.y,0x9eeaff,30);
+                    audio.cue('wall');
                 } else if (this.phaseBlock) {
                     this.phaseBlock = false;
                     this.host.toast('PHASE JACKET BLOCKED HIT');
@@ -1061,7 +1110,7 @@ export class BattleScene extends Phaser.Scene {
         if (this.collectUntil && (this.clock >= this.collectUntil || (!this.drops.length && this.clock - this.collectStart > 1.3))) {
             this.done = true;
             this.addScore(Math.round(this.shield) * 3, false);
-            this.shield = Math.min(maxShield(this.host.run), this.shield + 10 + 2 * this.district(1)); // field repairs between sectors
+            this.shield = Math.min(maxShield(this.host.run), this.shield + Math.round(this.kit.mods[6]) + 10 + 2 * this.district(1)); // field repairs between sectors
             this.sync();
             this.host.onStageClear();
         }
@@ -1078,7 +1127,7 @@ export class BattleScene extends Phaser.Scene {
                 if (!e.solid && !(e.role === 'core' && this.bossPhase === 1)) {
                     this.lastProgress = this.clock;
                     this.addScore(5);
-                    this.applyDamage(e, .5 * (1 + .2 * this.u('damage')), false);
+                    this.applyDamage(e, .5 * (1 + this.bonus(19) + .2 * this.u('damage')), false);
                 }
                 this.burst(bolt.x, bolt.y, 0xff9ec0, 3);
                 this.flashAt(bolt.x, bolt.y, 0xff9ec0, 12);
@@ -1708,7 +1757,7 @@ export class BattleScene extends Phaser.Scene {
         this.comboText.setScale(1 + punch * 2.2);
         this.scoreText.setScale(1 + punch * .8);
         if (this.combo > 1) {
-            const window = 3 * (1 + .35 * this.u('combo')), left = Math.max(0, (this.comboUntil - this.clock) / window);
+            const window = 3 * (1 + this.bonus(11) + .35 * this.u('combo')), left = Math.max(0, (this.comboUntil - this.clock) / window);
             fx.fillStyle(0xffd166, .9);
             fx.fillRect(408 - 80 * left, 55, 80 * left, 2);
         }
@@ -1720,7 +1769,7 @@ export class BattleScene extends Phaser.Scene {
             const cd = Math.max(0, Math.ceil(this.abilityReady - this.clock));
             const launch = document.querySelector<HTMLButtonElement>('[data-launch]');
             const status = this.held ? (this.fullCharge ? 'FIRE' : this.holdUntil ? 'CHARGING' : 'LAUNCH')
-                : this.energy === 100 ? 'SURGE' : 'SURGE ' + this.energy + '%';
+                : this.energy === 100 ? 'SURGE' : 'SURGE ' + Math.floor(this.energy) + '%';
             if (launch && launch.textContent !== status) {
                 launch.textContent = status;
                 launch.disabled = !this.held && this.energy < 100;
@@ -1750,9 +1799,9 @@ export class BattleScene extends Phaser.Scene {
         if (!this.host.run.consumable || this.consumed)
             return;
         this.consumed = true;
-        this.shield = Math.min(maxShield(this.host.run), this.shield + 25);
+        this.shield = Math.min(maxShield(this.host.run), this.shield + 25 + Math.round(this.kit.mods[32]));
         audio.cue('ability');
-        this.host.toast('REPAIR KIT · +25 SHIELD');
+        this.host.toast('REPAIR KIT · +'+(25+Math.round(this.kit.mods[32]))+' SHIELD');
         document.querySelector('[data-kit]')?.remove();
     }
 }
