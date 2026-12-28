@@ -64,3 +64,7 @@ button:active:not(:disabled){transform:scale(.96)}
 .play-controls button{background:linear-gradient(180deg,#16364fee,#0c2032ee);border-color:#3b88a8;font-style:italic}
 .play-controls [data-ability]:not(:disabled){border-color:#ffd166;box-shadow:0 0 14px #ffd16655;color:#ffe9b0}
 @media(prefers-reduced-motion:reduce){body:before,body:after{animation:none}}
+.play-controls [data-launch]{font-variant-numeric:tabular-nums;letter-spacing:.04em;border-color:#61eaff;color:#bffcff}
+.play-controls [data-launch]:disabled{opacity:1;color:#a5c4d6;border-color:#31546e;background:#081c2c}
+.game-layout{user-select:none;-webkit-user-select:none;touch-action:none}
+body:has(.game):before,body:has(.game):after{animation-play-state:paused}

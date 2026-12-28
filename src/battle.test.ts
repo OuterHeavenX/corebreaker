@@ -80,3 +80,40 @@ describe('live battle rules with rendering stubbed', () => {
                 expect(Number.isFinite(ball.x + ball.y + ball.vx + ball.vy)).toBe(true);
         } expect(s.score).toBeGreaterThan(0); console.log(`Stage ${stage}: ${s.done ? 'finished' : 'running'} at ${s.clock.toFixed(1)}s, shield ${s.shield}, score ${s.score}, targets left ${s.enemies.filter(e => e.alive && e.required).length}`); });
 });
+
+describe('Impact controls', () => {
+    it('rewards an inward swipe once, even in multiball', () => {
+        const { s } = battle();
+        s.timing.record(0, 200, 300);
+        s.clock = .12;
+        s.hitPaddle(s.balls[0]);
+        expect(s.balls[0].charged).toBe(true);
+        expect(s.combo).toBe(1);
+        expect(s.energy).toBe(25);
+        s.hitPaddle(s.balls[0]);
+        expect(s.energy).toBe(31);
+        expect(s.perfects).toBe(1);
+    });
+    it('spends a full surge once and extends existing overcharge', () => {
+        const { s } = battle();
+        s.launch();
+        s.overUntil = 2;
+        s.energy = 100;
+        s.launch();
+        s.launch();
+        expect(s.overUntil).toBe(6);
+        expect(s.energy).toBe(0);
+    });
+    it('Magnetar releases a charged core automatically on timeout', () => {
+        const { s, run } = battle();
+        run.ship = 'magnetar';
+        s.launch();
+        s.ability();
+        expect(s.fullCharge).toBe(false);
+        s.clock = s.holdUntil;
+        s.step(1 / 120);
+        expect(s.held).toBe(false);
+        expect(s.balls[0].charged).toBe(true);
+        expect(s.balls[0].vy).toBeLessThan(0);
+    });
+});

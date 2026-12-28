@@ -1,21 +1,18 @@
-/** Swept point vs expanded AABB. Times are seconds, normals face outward. */
-export function sweep(x: number, y: number, vx: number, vy: number, dt: number, l: number, t: number, r: number, b: number) { let enter = -Infinity, exit = Infinity, nx = 0, ny = 0; for (const [p, v, lo, hi, ax] of [[x, vx, l, r, 0], [y, vy, t, b, 1]]) {
-    if (Math.abs(v) < 1e-8) {
-        if (p < lo || p > hi)
-            return null;
-        continue;
-    }
-    let a = (lo - p) / v, z = (hi - p) / v;
-    const sign = v > 0 ? -1 : 1;
-    if (a > z)
-        [a, z] = [z, a];
-    if (a > enter) {
-        enter = a;
-        nx = ax === 0 ? sign : 0;
-        ny = ax === 1 ? sign : 0;
-    }
-    exit = Math.min(exit, z);
-    if (enter > exit)
-        return null;
-} if (enter < -.00001 || enter > dt || exit < 0)
-    return null; return { time: Math.max(0, enter), nx, ny }; }
+/** Swept point vs expanded AABB. No per-axis arrays in the collision loop. */
+export function sweep(x: number, y: number, vx: number, vy: number, dt: number,
+    l: number, t: number, r: number, b: number) {
+    const stillX = Math.abs(vx) < 1e-8, stillY = Math.abs(vy) < 1e-8;
+    if ((stillX && (x < l || x > r)) || (stillY && (y < t || y > b))) return null;
+    const tx = stillX ? -Infinity : ((vx > 0 ? l : r) - x) / vx;
+    const ty = stillY ? -Infinity : ((vy > 0 ? t : b) - y) / vy;
+    const enter = Math.max(tx, ty);
+    if (enter < -.00001 || enter > dt) return null;
+    const endX = stillX ? Infinity : ((vx > 0 ? r : l) - x) / vx;
+    const endY = stillY ? Infinity : ((vy > 0 ? b : t) - y) / vy;
+    if (Math.min(endX, endY) < Math.max(0, enter)) return null;
+    return {
+        time: Math.max(0, enter),
+        nx: tx === enter ? -Math.sign(vx) : 0,
+        ny: ty === enter ? -Math.sign(vy) : 0
+    };
+}

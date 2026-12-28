@@ -241,6 +241,31 @@ function paddle(c: Ctx, w: number, color: number) {
     for (let i = 16; i < w / 2 - 10; i += 9)
         for (const side of [-1, 1])
             line(c, [mid + side * i - 2.5, y + 10, mid + side * i, y + 7.5, mid + side * i + 2.5, y + 10]);
+    // Swept titanium stabilizers and recessed thrust vents.
+    for (const side of [-1, 1]) {
+        c.save();
+        c.translate(mid, y);
+        c.scale(side, 1);
+        c.beginPath();
+        c.moveTo(6, 11);
+        c.lineTo(w * .49, 3);
+        c.lineTo(w * .44, 21);
+        c.lineTo(w * .35, 16);
+        c.lineTo(12, 15);
+        c.closePath();
+        c.fillStyle = '#142439';
+        c.fill();
+        c.strokeStyle = '#b0cee3';
+        c.stroke();
+        c.fillStyle = css(color);
+        for (let j = 0; j < 3; j++) c.fillRect(w * .36 + 3*j, 10, 1.5, 4+j);
+        c.restore();
+    }
+    bevel(c, mid - 11, y + 2, 22, 15, 5);
+    c.fillStyle = '#08192c';
+    c.fill();
+    c.strokeStyle = '#a6c5d2';
+    c.stroke();
     // cockpit
     c.save();
     c.shadowColor = '#ffffff';

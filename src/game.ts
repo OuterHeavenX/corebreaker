@@ -1,3 +1,4 @@
+import { launchVector, bankX, paddleContact, ReturnTiming } from './impact';
 import Phaser from 'phaser';
 import { BOSSES, ELEMENTS, POWERS, POWER_IDS, SHIPS, STAGES, SYMBOL_TO_ENEMY, comboMultiplier, difficulty, enemyHp, stageLoop, stageRegion } from './data';
 import type { BossDef } from './data';
@@ -147,6 +148,19 @@ export class BattleScene extends Phaser.Scene {
     pv = 0;
     baseWidth = 94;
     held = true;
+    timing = new ReturnTiming();
+    perfects = 0;
+    perfectUntil = 0;
+    energy = 0;
+    captureAt = 0;
+    steering = -1;
+    get fullCharge() { return this.holdUntil > 0 && this.clock - this.captureAt >= 1.2; }
+    resetInput = () => {
+        this.steering = -1;
+        this.target = this.paddle.x;
+        this.timing = new ReturnTiming();
+        this.input.keyboard?.resetKeys?.();
+    };
     holdUntil = 0;
     shield = 100;
     scrap = 0;
@@ -278,25 +292,31 @@ export class BattleScene extends Phaser.Scene {
         this.input.keyboard!.on('keydown-SHIFT', () => this.ability());
         this.input.keyboard!.on('keydown-ESC', () => this.host.onPause());
         this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-            if (p.wasTouch && !p.isDown)
+            if (p.wasTouch && (!p.isDown || p.id !== this.steering))
                 return;
             if (s.directTouch || !p.wasTouch)
                 this.target = p.x / RES;
             else
-                this.target += (p.position.x - p.prevPosition.x) / RES * s.touchSensitivity;
+                this.target = Phaser.Math.Clamp(this.target + (p.position.x - p.prevPosition.x) / RES * s.touchSensitivity,
+                    this.paddle.x - 125, this.paddle.x + 125);
         });
         this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
             audio.unlock();
             if (!p.wasTouch)
                 this.launch();
-            else if (s.directTouch)
-                this.target = p.x / RES;
+            else if (this.steering === -1) {
+                this.steering = p.id;
+                if (s.directTouch) this.target = p.x / RES;
+            }
         });
         // A quick tap (not a drag) launches on touch screens, matching the on-screen LAUNCH button.
         this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
-            if (p.wasTouch && p.getDuration() < 260 && p.getDistance() < 14 * RES)
+            if (p.id === this.steering) this.steering = -1;
+            if (p.wasTouch && (this.holdUntil || (p.getDuration() < 260 && p.getDistance() < 14 * RES)))
                 this.launch();
         });
+        this.input.on('pointerupoutside', this.resetInput);
+        this.events.on('pause', this.resetInput);
         document.addEventListener('visibilitychange', this.visibility);
         this.events.once('shutdown', () => document.removeEventListener('visibilitychange', this.visibility));
         this.events.on('pause', () => { audio.mode = 'silent'; });
@@ -397,14 +417,25 @@ export class BattleScene extends Phaser.Scene {
 
     launch() {
         audio.unlock();
-        if (this.done || !this.held || this.collectUntil)
+        if (this.done || this.collectUntil)
             return;
+        if (!this.held) {
+            if (this.energy >= 100) {
+                this.energy = 0;
+                this.overUntil = Math.max(this.clock, this.overUntil) + 4;
+                this.ring(this.paddle.x, PY, 0xffad47, 110);
+                audio.cue('power');
+            }
+            return;
+        }
+        const charged = this.fullCharge;
         this.held = false;
         this.holdUntil = 0;
         const speed = this.baseSpeed;
         for (const b of this.balls) {
-            const direction = rebound(b.x, this.paddle.x, this.paddle.width, this.pv);
-            b.vx = direction.x * speed + (this.rng.next() - .5) * 30;
+            const direction = launchVector(this.paddle.x);
+            b.charged ||= charged;
+            b.vx = direction.x * speed;
             b.vy = direction.y * speed;
         }
         audio.cue('launch');
@@ -430,6 +461,7 @@ export class BattleScene extends Phaser.Scene {
             const b = this.balls[0];
             if (b) {
                 this.held = true;
+                this.captureAt = this.clock;
                 this.holdUntil = this.clock + 4 + 2 * this.u('hold');
                 for (const other of this.balls.slice(1))
                     this.removeBall(other);
@@ -496,23 +528,32 @@ export class BattleScene extends Phaser.Scene {
         }
     }
 
-    hitPaddle(b: Ball) {
-        const v = rebound(b.x, this.paddle.x, this.paddle.width, this.pv);
+    hitPaddle(b: Ball, contactX = this.paddle.x) {
+        const perfect = this.timing.consume(this.clock, b.x, contactX, this.paddle.width);
+        this.energy = Math.min(100, this.energy + (perfect ? 25 : 6));
+        if (perfect) {
+            this.perfects++;
+            this.perfectUntil = this.clock + .65;
+            this.addCombo(b.x, PY - 70);
+            this.addScore(50);
+            this.ring(b.x, PY - 8, 0xffdf82, 50);
+        }
+        const v = rebound(b.x, contactX, this.paddle.width, this.pv);
         const speed = Math.min(520, Math.max(this.baseSpeed, Math.hypot(b.vx, b.vy) * 1.012));
         b.vx = v.x * speed;
         b.vy = v.y * speed;
         b.y = PY - 7 - b.r - .1;
         b.hits++;
-        const offset = Math.abs(b.x - this.paddle.x) / (this.paddle.width / 2);
-        b.precision = offset < .2 || offset > .72;
-        b.charged = (this.u('charge') > 0 && b.hits % 3 === 0) || (this.host.run.ship === 'striker' && b.precision);
+        const offset = Math.abs(b.x - contactX) / (this.paddle.width / 2);
+        b.precision = perfect || offset < .2 || offset > .72;
+        b.charged = perfect || (this.u('charge') > 0 && b.hits % 3 === 0) || (this.host.run.ship === 'striker' && b.precision);
         if (this.u('edge') && offset > .72)
             b.pierce = this.u('edge');
         // A core that has rallied for six seconds without touching a target gets a quiet assist off the paddle.
         if (this.clock - b.lastHit > 6 && this.guide(b))
             b.lastHit = this.clock;
         this.squash = this.viewClock;
-        audio.cue('paddle');
+        audio.cue(perfect ? 'perfect' : 'paddle');
         this.burst(b.x, PY - 7, b.charged ? 0xffee88 : 0x5ceaff, 8);
         this.flashAt(b.x, PY - 8, b.charged ? 0xffee88 : 0x9ff3ff, b.charged ? 30 : 20);
     }
@@ -868,6 +909,7 @@ export class BattleScene extends Phaser.Scene {
         const old = this.paddle.x;
         this.paddle.x += Phaser.Math.Clamp(this.target - old, -speed * dt, speed * dt);
         this.pv = (this.paddle.x - old) / dt;
+        if (!this.held) this.timing.record(this.clock, old, this.pv);
         if (this.comboUntil < this.clock)
             this.combo = 0;
         if (this.collectUntil) {
@@ -887,7 +929,7 @@ export class BattleScene extends Phaser.Scene {
         }
         else {
             for (const b of [...this.balls])
-                this.moveBall(b, dt * (this.clock < this.slowUntil ? .55 : 1));
+                this.moveBall(b, dt * (this.clock < this.slowUntil ? .55 : 1), dt);
         }
         if (!this.held && !this.collectUntil) {
             this.enemyStep(dt);
@@ -1038,7 +1080,7 @@ export class BattleScene extends Phaser.Scene {
         }
     }
 
-    moveBall(b: Ball, dt: number) {
+    moveBall(b: Ball, dt: number, shipDt = dt) {
         if (this.well) {
             const dx = this.well.x - b.x, dy = this.well.y - b.y, d = Math.hypot(dx, dy);
             if (d > 20 && d < 230) {
@@ -1091,13 +1133,13 @@ export class BattleScene extends Phaser.Scene {
                 nx: number;
                 ny: number;
                 enemy?: Enemy;
-                paddle?: boolean;
+                contactX?: number;
                 wall?: boolean;
             };
-            const candidates: Contact[] = [];
+            let nearest: Contact | undefined;
             const consider = (h: Contact | null) => {
-                if (h && h.time >= 0 && h.time <= remaining)
-                    candidates.push(h);
+                if (h && h.time >= 0 && h.time <= remaining && (!nearest || h.time < nearest.time))
+                    nearest = h;
             };
             if (b.vx < 0)
                 consider({ time: (LEFT + b.r - b.x) / b.vx, nx: 1, ny: 0 });
@@ -1106,9 +1148,7 @@ export class BattleScene extends Phaser.Scene {
             if (b.vy < 0)
                 consider({ time: (TOP + b.r - b.y) / b.vy, nx: 0, ny: 1 });
             if (b.vy > 0) {
-                const h = sweep(b.x, b.y, b.vx, b.vy, remaining, this.paddle.x - this.paddle.width / 2 - b.r, PY - 7 - b.r, this.paddle.x + this.paddle.width / 2 + b.r, PY + 7 + b.r);
-                if (h)
-                    consider({ ...h, paddle: true });
+                consider(paddleContact(b, this.paddle.x, this.paddle.width, this.pv * shipDt / dt, PY, remaining));
                 if (this.clock < this.wallUntil && b.y <= WALL_Y - b.r)
                     consider({ time: (WALL_Y - b.r - b.y) / b.vy, nx: 0, ny: -1, wall: true });
             }
@@ -1119,7 +1159,7 @@ export class BattleScene extends Phaser.Scene {
                 if (h)
                     consider({ ...h, enemy: e });
             }
-            const h = candidates.sort((a, b) => a.time - b.time)[0];
+            const h = nearest as Contact | undefined;
             if (!h) {
                 b.x += b.vx * remaining;
                 b.y += b.vy * remaining;
@@ -1128,8 +1168,8 @@ export class BattleScene extends Phaser.Scene {
             b.x += b.vx * h.time;
             b.y += b.vy * h.time;
             remaining -= h.time;
-            if (h.paddle)
-                this.hitPaddle(b);
+            if (h.contactX !== undefined)
+                this.hitPaddle(b, h.contactX);
             else {
                 let pass = false;
                 const e = h.enemy;
@@ -1306,7 +1346,7 @@ export class BattleScene extends Phaser.Scene {
         }
         // Cores: white-hot centre, coloured halo, comet trail
         for (const b of this.balls) {
-            const color = over ? 0xff8a3c : b.color, halo = b.r * (over ? 11 : b.charged ? 9.5 : 8) * (1 + .06 * Math.sin(now * 20));
+            const color = b.charged ? 0xffd568 : over ? 0xff8a3c : b.color, halo = b.r * (over ? 11 : b.charged ? 9.5 : 8) * (1 + .06 * Math.sin(now * 20));
             b.view.setPosition(b.x, b.y);
             b.glow.setPosition(b.x, b.y).setTint(color).setDisplaySize(halo, halo);
             if (motion && !this.held) {
@@ -1588,11 +1628,17 @@ export class BattleScene extends Phaser.Scene {
             }
         this.aim.clear();
         if (this.held && !this.collectUntil) {
-            const d = rebound(this.paddle.x, this.paddle.x, this.paddle.width, this.pv);
-            for (let i = 1; i <= 8; i++) {
+            const d = launchVector(this.paddle.x);
+            const r = this.balls[0]?.r ?? 6;
+            if (this.holdUntil) {
+                const fill = Math.min(1, (this.clock - this.captureAt) / 1.2);
+                this.aim.fillStyle(this.fullCharge ? 0xffcc55 : 0x83faff);
+                this.aim.fillRect(this.paddle.x - half, PY + 31, half * 2 * fill, 3);
+            }
+            for (let i = 1; i <= 14; i++) {
                 const k = ((now * 1.6 + i / 8) % 1);
-                this.aim.fillStyle(0x9ff3ff, .8 - k * .7);
-                this.aim.fillCircle(this.paddle.x + d.x * (i + k) * 15, PY - 22 + d.y * (i + k) * 15, 2.2);
+                this.aim.fillStyle(this.fullCharge ? 0xffce66 : 0x9ff3ff, 1 - i / 19);
+                this.aim.fillCircle(bankX(this.paddle.x + d.x * (i + k) * 15, LEFT + r, RIGHT - r), PY - 17 + d.y * (i + k) * 15, 2.2);
             }
         }
         if (this.host.run.ship === 'guardian' && this.clock < this.abilityUntil) {
@@ -1643,7 +1689,17 @@ export class BattleScene extends Phaser.Scene {
             this.hudAt = this.clock + .1;
             this.host.onHud({ shield: this.shield, scrap: this.scrap, stage: this.host.run.stage, score: this.score });
             const cd = Math.max(0, Math.ceil(this.abilityReady - this.clock));
-            this.hud.setText(`SHIELD ${Math.ceil(this.shield)}/${maxShield(this.host.run)}  ·  SCRAP ${this.scrap}  ·  ${this.balls.length} CORE\n${this.host.run.elements.map(e => e.toUpperCase()).join(' + ')}  ·  ${cd ? `ABILITY ${cd}s` : 'ABILITY READY'}`);
+            const launch = document.querySelector<HTMLButtonElement>('[data-launch]');
+            const status = this.held ? (this.fullCharge ? 'FIRE' : this.holdUntil ? 'CHARGING' : 'LAUNCH')
+                : this.energy === 100 ? 'SURGE' : 'SURGE ' + this.energy + '%';
+            if (launch && launch.textContent !== status) {
+                launch.textContent = status;
+                launch.disabled = !this.held && this.energy < 100;
+            }
+            const feedback = this.clock < this.perfectUntil ? 'PERFECT  +50' : this.held ?
+                (this.holdUntil ? 'DRAG TO AIM · RELEASE ' + Math.ceil(this.holdUntil - this.clock) + 's' : 'MOVE TO AIM') :
+                'PERFECT ×' + this.perfects;
+            this.hud.setText(feedback + '\n' + this.host.run.elements.join(' + ').toUpperCase());
             const timers: [string, number][] = [[POWERS.wide.label, this.wideUntil], [POWERS.blaster.label, this.blasterUntil], [POWERS.overcharge.label, this.overUntil], [POWERS.barrier.label, this.wallUntil]];
             this.powerText.setText(timers.filter(([, until]) => until > this.clock).map(([label, until]) => `${label} ${Math.ceil(until - this.clock)}`).join('   '));
             this.shieldBar.width = 396 * Math.max(0, this.shield) / maxShield(this.host.run);
@@ -1654,7 +1710,8 @@ export class BattleScene extends Phaser.Scene {
             }
             const button = document.querySelector<HTMLButtonElement>('[data-ability]');
             if (button) {
-                button.textContent = cd ? `ABILITY ${cd}s` : 'ABILITY';
+                const label = cd ? `ABILITY ${cd}s` : 'ABILITY';
+                if (button.textContent !== label) button.textContent = label;
                 button.disabled = cd > 0;
             }
         }
@@ -1673,11 +1730,11 @@ export class BattleScene extends Phaser.Scene {
 
 export function createGame(parent: string, host: Host) {
     RES = host.progress.settings.crisp === false ? 1 : Math.min(2, Math.max(1, Math.ceil(window.devicePixelRatio || 1)));
-    const game = new Phaser.Game({ type: Phaser.AUTO, parent, width: W * RES, height: H * RES, backgroundColor: '#050c18', input: { gamepad: true }, scene: [], scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, callbacks: { postBoot: g => { g.scene.add('battle', BattleScene, true, host); } } });
+    const game = new Phaser.Game({ type: Phaser.AUTO, parent, width: W * RES, height: H * RES, backgroundColor: '#050c18', input: { gamepad: true, activePointers: 3 }, scene: [], scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, callbacks: { postBoot: g => { g.scene.add('battle', BattleScene, true, host); } } });
     const controls = document.createElement('div');
     controls.className = 'play-controls';
     const get = () => game.scene.getScene('battle') as BattleScene;
-    const actions: [string, () => void, string?][] = [['PAUSE', () => host.onPause()], ['LAUNCH', () => get().launch()], ['ABILITY', () => get().ability(), 'ability']];
+    const actions: [string, () => void, string?][] = [['PAUSE', () => host.onPause()], ['LAUNCH', () => get().launch(), 'launch'], ['ABILITY', () => get().ability(), 'ability']];
     if (host.progress.settings.leftHanded)
         actions.reverse();
     if (host.run.consumable)
@@ -1687,7 +1744,7 @@ export function createGame(parent: string, host: Host) {
         b.textContent = label;
         if (key)
             b.dataset[key] = '';
-        b.onclick = () => { audio.unlock(); action(); };
+        b.onclick = () => { if (get()?.paddle && game.scene.isActive('battle')) { audio.unlock(); action(); } };
         controls.append(b);
     }
     document.getElementById(parent)!.parentElement!.append(controls);
