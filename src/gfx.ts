@@ -11,7 +11,7 @@ type Ctx = CanvasRenderingContext2D;
 export const ENEMY_COLORS: Record<HullKind, number> = { scout: 0xff8a4c, armored: 0x9aa7b8, shield: 0x7d7aff, repair: 0x65e6a7, gunship: 0xff554f, mine: 0xcf6fff, interceptor: 0xffcb5c, reflector: 0xb9c6d6, conductive: 0xfff17a, fuel: 0xff7a32, prison: 0x58e5ff, command: 0xf65cbf, gun: 0xff554f, plate: 0x9aa7b8, core: 0xf65cbf, bumper: 0xb9c6d6 };
 /** Scout bricks take their colour from their row, so every wall reads as a rainbow. */
 export const ROW_COLORS = [0xff4d6d, 0xff8f1f, 0xffd93d, 0x4fe36a, 0x38cfff, 0x8f7bff];
-export const SHIP_COLORS: Record<ShipId, number> = { guardian: 0x4de9ff, striker: 0xff9a4d, magnetar: 0xb78cff };
+export const SHIP_COLORS: Record<ShipId, number> = { guardian: 0x4de9ff, striker: 0xff9a4d, magnetar: 0xb78cff, phantom:0xdc6fff, titan:0xf6cc46, engineer:0x62ffab };
 export const REGION_HUES = [0x1b6f9c, 0xb5562a, 0x5a4bd6, 0xb3243a];
 
 export const mix = (a: number, b: number, t: number) => {
@@ -203,7 +203,7 @@ function hull(c: Ctx, w: number, h: number, color: number, kind: HullKind) {
     c.restore();
 }
 
-function paddle(c: Ctx, w: number, color: number) {
+function paddle(c: Ctx, w: number, color: number, ship:ShipId) {
     const x = PAD, y = PAD, h = 14, mid = x + w / 2, deep = mix(color, 0x061224, .7);
     // engine pods
     for (const side of [-1, 1]) {
@@ -279,6 +279,25 @@ function paddle(c: Ctx, w: number, color: number) {
     c.lineWidth = 1.2;
     c.strokeStyle = css(mix(color, 0xffffff, .85));
     c.stroke();
+    // Hull-specific fins, thermal baffling, field coils and gantries.
+    for(const direction of [-1,1]){
+        c.save(); c.translate(mid,y); c.scale(direction,1);
+        c.fillStyle='#152942'; c.strokeStyle=css(color); c.lineWidth=1.4;
+        const tip=w/2;
+        if(ship==='phantom'||ship==='striker'){
+            const length=ship==='phantom'?29:22;
+            c.beginPath();c.moveTo(9,8);c.lineTo(tip,-3);c.lineTo(tip-3,length);c.lineTo(tip-10,13);c.closePath();c.fill();c.stroke();
+            line(c,[tip-6,4,tip-4,length-9]);
+        }else if(ship==='titan'||ship==='engineer'){
+            const size=ship==='titan'?17:11;
+            bevel(c,tip-size,0,size,21,3);c.fill();c.stroke();
+            for(let j=0;j<3;j++)line(c,[tip-size+3,6+4*j,tip-3,6+4*j]);
+            if(ship==='engineer')line(c,[13,13,13,22,19,22]);
+        }else if(ship==='magnetar'){
+            for(const radius of [5,8]){c.beginPath();c.arc(tip-8,10,radius,0,Math.PI*2);c.stroke();}
+        }
+        c.restore();
+    }
 }
 
 function radial(c: Ctx, cx: number, cy: number, r: number, stops: [number, string][]) {
@@ -303,8 +322,8 @@ export function buildTextures(scene: Phaser.Scene, o: { paint?:number; ship: Shi
     ROW_COLORS.forEach((rowColor, i) => make(scene, `e-scout-${i}`, 48 + PAD * 2, 25 + PAD * 2, c => hull(c, 48, 25, rowColor, 'scout')));
     // --- ship
     const color = o.paint || SHIP_COLORS[o.ship];
-    make(scene, 'paddle', o.width + PAD * 2, 14 + PAD * 2 + 8, c => paddle(c, o.width, color));
-    make(scene, 'paddle-wide', o.width * 1.4 + PAD * 2, 14 + PAD * 2 + 8, c => paddle(c, o.width * 1.4, color));
+    make(scene, 'paddle', o.width + PAD * 2, 14 + PAD * 2 + 8, c => paddle(c, o.width, color, o.ship));
+    make(scene, 'paddle-wide', o.width * 1.4 + PAD * 2, 14 + PAD * 2 + 8, c => paddle(c, o.width * 1.4, color, o.ship));
     // --- enemy fire
     make(scene, 'bolt', 18, 28, c => {
         radial(c, 9, 17, 9, [[0, 'rgba(255,240,200,1)'], [.35, 'rgba(255,150,70,.9)'], [1, 'rgba(255,90,40,0)']]);

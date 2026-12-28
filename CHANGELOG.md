@@ -1,4 +1,10 @@
 # Changelog
+## 0.7.0 — Evolution
+
+- Track and discover 16 recipes. Accept or defer synthesis after securing the normal reward.
+- Unlock Phantom, Titan and Engineer. Each of six ships has a unique ultimate, mastery and selectable finishes.
+- Existing local saves retain old ship assignments. Additional equipment rows start empty.
+
 ## 0.6.0 — Arsenal
 
 - Added six-slot loadouts, stage salvage, signature effects, set bonuses, Forge and the pilot skill trees.

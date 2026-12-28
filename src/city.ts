@@ -24,7 +24,7 @@ export function foundation(rescues = 0): City {
 export function validCity(c: City) {
     const triple=(a:number[]|undefined,min:number,max:number)=>a===undefined ||
         (Array.isArray(a)&&a.length===3&&a.every(n=>Number.isInteger(n)&&n>=min&&n<=max));
-    return c && triple(c.parts,0,3) && triple(c.fit,-1,2) &&
+    return c && triple(c.parts,0,3) && (triple(c.fit,-1,2)||(Array.isArray(c.fit)&&c.fit.length===6&&c.fit.every(n=>Number.isInteger(n)&&n>=-1&&n<=2))) &&
         [c.paint??0,c.supply??0,c.victories??0].every(n=>Number.isSafeInteger(n)&&n>=0) &&
         (c.paint??0)<=5 && (c.supply??0)<=40 && c.revision === 1 && Number.isSafeInteger(c.funds) && c.funds >= 0 &&
         Array.isArray(c.levels) && c.levels.length === districts.length &&
@@ -69,7 +69,7 @@ export const operations = [
 ] as const;
 export const paints = ['Standard','Amber','Aurora','Rose','Ivory','Violet'];
 export const colors = [0,0xffad46,0x63ffae,0xff6195,0xefffff,0xc285ff];
-export const ships = ['guardian','striker','magnetar'] as const;
+export const ships = ['guardian','striker','magnetar','phantom','titan','engineer'] as const;
 export const fleet = (p:Progress) => ships.filter((_,i)=>p.rank>=1+2*i || p.city.levels[6]>=2*i);
 export const price = (c:City,site:number)=> Math.ceil((prices[c.levels[site]]||0)*(1-.04*c.levels[8]));
 export const forged = (c:City)=>c.parts || [0,0,0];
@@ -96,7 +96,9 @@ export function forge(c:City,part:number,recycle=false){
 }
 export function fit(p:Progress,slot:number,part:number){
     if(!p.city.levels[6] || !fleet(p).includes(ships[slot]) || (part!==-1&&!forged(p.city)[part]))return false;
-    (p.city.fit??=[-1,-1,-1])[slot]=part;
+    const mounts=p.city.fit??=[-1,-1,-1];
+    if(slot>=3)while(mounts.length<6)mounts.push(-1);
+    mounts[slot]=part;
     return true;
 }
 export function trade(c:City){

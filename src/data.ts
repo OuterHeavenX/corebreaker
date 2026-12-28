@@ -1,13 +1,19 @@
 import type { Element, EnemyType, PowerId, ShipDef, StageDef, UpgradeDef } from './types';
-export const VERSION = '0.6.0';
-export const VERSION_NAME = 'ARSENAL';
+export const VERSION = '0.7.0';
+export const VERSION_NAME = 'EVOLUTION';
 export const SHIPS: ShipDef[] = [
     { id: 'guardian', name: 'GUARDIAN', width: 94, speed: 360, ability: 'Aegis Field', description: 'Balanced. Catches one lost core for 6s.', unlockRank: 1 },
     { id: 'striker', name: 'STRIKER', width: 72, speed: 400, ability: 'Overdrive', description: 'Narrow and fast. 8s boosted damage and armor piercing.', unlockRank: 3 },
-    { id: 'magnetar', name: 'MAGNETAR', width: 84, speed: 320, ability: 'Magnetic Hold', description: 'Control ship. Attracts pickups and catches the core.', unlockRank: 5 }
+    { id: 'magnetar', name: 'MAGNETAR', width: 84, speed: 320, ability: 'Magnetic Hold', description: 'Control ship. Attracts pickups and catches the core.', unlockRank: 5 },
+    {id:'phantom',name:'PHANTOM',width:76,speed:435,ability:'Phase Shift',description:'Ghost through damage for 3s.',unlockRank:7},
+    {id:'titan',name:'TITAN',width:108,speed:285,ability:'Hammerhead',description:'Expand the hull and charge returns for 6s.',unlockRank:9},
+    {id:'engineer',name:'ENGINEER',width:89,speed:345,ability:'Field Patch',description:'Restore 12 shield and deploy a blaster for 4s.',unlockRank:11}
 ];
 const U = (id: string, name: string, description: string, rarity: 'COMMON' | 'RARE' | 'EPIC', maxRank: number, tags: string[], prereq?: string): UpgradeDef => ({ id, name, description, rarity, maxRank, tags, prereq });
 export const UPGRADES: UpgradeDef[] = [
+    U('laser','Laser Array','Fire twin bolts after every fourth return.','RARE',1,['tech']),
+    U('drone','Escort Drone','Every fifth return launches a support bolt.','RARE',1,['tech']),
+    U('gravity','Gravity Well','Returns pull pickups inward for 1s.','RARE',1,['tech']),
     U('wide', 'Vector Wings', 'Paddle width +12%.', 'COMMON', 3, ['paddle']), U('speed', 'Servo Burst', 'Paddle speed +10%.', 'COMMON', 3, ['paddle']), U('magnet', 'Flux Collector', 'Pickup attraction +35 units.', 'COMMON', 3, ['rescue']),
     U('damage', 'Core Compression', 'Direct core damage +20%.', 'COMMON', 4, ['core']), U('multiball', 'Echo Split', 'Spawn one capped auxiliary core each stage.', 'EPIC', 1, ['core']), U('burn', 'Long Fuse', 'Burn lasts +1.5s.', 'COMMON', 3, ['fire'], 'element-fire'),
     U('chain', 'Forked Current', 'Lightning chains to +1 target.', 'RARE', 2, ['lightning'], 'element-lightning'), U('freeze', 'Cryo Lattice', 'Freeze buildup +25%.', 'COMMON', 3, ['ice'], 'element-ice'), U('pierce', 'Sabot Core', 'Charged hits pierce +1 armor.', 'RARE', 2, ['kinetic'], 'element-kinetic'),
@@ -17,7 +23,7 @@ export const UPGRADES: UpgradeDef[] = [
     U('ignite', 'Wildfire', 'Burn can spread once to a nearby target.', 'RARE', 2, ['fire'], 'burn'), U('shatter', 'Deep Freeze', 'Frozen targets take +35% impact damage.', 'RARE', 2, ['ice'], 'freeze'), U('conductor', 'Arc Geometry', 'Lightning range +25%.', 'COMMON', 3, ['lightning'], 'chain'),
     U('charge', 'Capacitor Paddle', 'Three paddle hits charge the next core strike.', 'RARE', 2, ['core']), U('barrier', 'Shield Dividend', 'Aegis saves grant 12 scrap.', 'COMMON', 2, ['ability']), U('overdrive', 'Hot Chamber', 'Overdrive lasts +2s.', 'RARE', 2, ['ability']),
     U('hold', 'Stable Orbit', 'Magnetic Hold aim time +2s.', 'COMMON', 2, ['ability']), U('capsule', 'Soft Recovery', 'Missed rescues have a 25% second pass.', 'RARE', 2, ['rescue']), U('combo', 'Combo Insurance', 'Combo decays 35% slower.', 'COMMON', 3, ['core']),
-    U('blast', 'Volatile Return', 'Destroying fuel cells increases blast radius.', 'RARE', 2, ['fire']), U('phase', 'Phase Jacket', 'First projectile hit each stage is blocked.', 'EPIC', 1, ['defense']), U('apex', 'Apex Protocol', 'All synergy proc cooldowns -20%.', 'EPIC', 1, ['element'])
+    U('blast', 'Volatile Return', 'Expand fuel blasts and arm explosive evolutions.', 'RARE', 2, ['fire']), U('phase', 'Phase Jacket', 'First projectile hit each stage is blocked.', 'EPIC', 1, ['defense']), U('apex', 'Apex Protocol', 'All synergy proc cooldowns -20%.', 'EPIC', 1, ['element'])
 ];
 export const ELEMENTS: Record<Element, {
     name: string;

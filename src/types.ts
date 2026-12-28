@@ -1,4 +1,4 @@
-export type ShipId = 'guardian' | 'striker' | 'magnetar';
+export type ShipId = 'guardian' | 'striker' | 'magnetar' | 'phantom' | 'titan' | 'engineer';
 export type Element = 'fire' | 'ice' | 'lightning' | 'kinetic';
 export type EnemyType = 'scout' | 'armored' | 'shield' | 'repair' | 'gunship' | 'mine' | 'interceptor' | 'reflector' | 'conductive' | 'fuel' | 'prison' | 'command';
 export type Rarity = 'COMMON' | 'RARE' | 'EPIC';
@@ -48,6 +48,10 @@ export interface Settings {
     crisp?: boolean;
 }
 export interface Progress {
+    flights?:number[];
+    finishes?:number[];
+    discoveries?:number[];
+    tracked?:number;
     arsenal: import("./arsenal").Arsenal;
     city: import("./city").City;
     version: 2;
@@ -74,7 +78,8 @@ export interface RunState {
     claimed: string[];
     operation?: boolean;
     gearShield?: number;
-    phase?: 'battle' | 'upgrade' | 'shop';
+    evolved?:number[];
+    phase?: 'evolve' | 'battle' | 'upgrade' | 'shop';
     offers?: string[];
     shopBought?: boolean;
     shopRerolls?: number;

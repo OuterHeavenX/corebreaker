@@ -1,0 +1,111 @@
+.academy {
+  max-width: 600px;
+  margin: auto;
+  color: #c7deee;
+  padding-block: 6px 32px;
+}
+.academy header,
+.academy nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.academy header {
+  letter-spacing: 0.1em;
+  color: #71ebff;
+  font-size: 14px;
+}
+.academy nav button {
+  flex: 1;
+}
+.academy button {
+  border-radius: 4px;
+  padding: 8px;
+  font-size: 13px;
+  text-transform: capitalize;
+}
+.academy [aria-pressed='true'] {
+  background: #78efff;
+  color: #071326;
+}
+.academy p {
+  line-height: 1.48;
+  font-size: 14px;
+  color: #b5cfdd;
+}
+.academy article {
+  padding: 13px;
+  border-top: 1px solid #345c7e;
+  background: #09213688;
+}
+.academy article.pinned {
+  border-left: 3px solid #ffcf6b;
+  background: #16304b;
+}
+.academy article button {
+  float: right;
+  margin-left: 4px;
+}
+.academy article b,
+.loadline,
+.academy .loadline {
+  font-size: 13px;
+  color: #ffdc93;
+}
+.academy h3 {
+  font-size: 18px;
+  color: white;
+  margin: 5px 0 8px;
+}
+.academy article p {
+  margin: 6px 0;
+}
+.academy small {
+  font: 11px monospace;
+  color: #83c5da;
+  letter-spacing: 0.09em;
+}
+.academy nav,
+.selectfleet {
+  margin: 14px 0;
+}
+.selectfleet {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.blueprint {
+  display: block;
+  width: 125px;
+  max-width: 100%;
+  margin: 8px auto;
+  filter: drop-shadow(0 3px 6px #6aecff55);
+}
+.academy .blueprint {
+  width: 210px;
+  margin: 30px auto;
+}
+.flight-card {
+  width: 100%;
+  margin: 5px 0;
+  padding: 13px;
+  border-radius: 5px;
+  text-align: left;
+  background: #0a2135;
+}
+.flight-card b {
+  color: #8eeeff;
+}
+.flight-card p {
+  margin: 6px 0;
+  font-size: 14px;
+}
+.flight-card small {
+  color: #ffd18d;
+}
+[data-launch].charged {
+  background: #673914;
+  border-color: #ffd78b;
+  color: #fff0b2;
+}
