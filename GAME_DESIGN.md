@@ -17,3 +17,8 @@ Open Arsenal from the title or results screen. Equip the starter Cinder Dynamo, 
 Each stage clear records a single drop with the existing claim ledger. The reward goes into inventory immediately. Tap Info to compare the ship's effective bonuses, including any set threshold crossed. Quick equip changes the next stage loadout. Replacement keeps the previous item. Daily Challenge awards loot but ignores gear and skills. Select Stats to review effective bonuses or Pilot to spend service XP levels on permanent skills.
 
 Favorites and locks prevent dismantling. Lock also prevents rerolls. Bulk actions affect only filtered Common and Uncommon items across pages. Any item mounted on any ship is protected. Single-item dismantling requires confirmation even for unprotected gear.
+
+## Evolution
+Open Evolution on the title screen to track one recipe or change each unlocked ship’s finish in Fleet mastery. Tracking can add a required upgrade to the draft. Pick elements manually. Try Fire and Lightning for Plasma Storm. From the second clear onward, completing a recipe opens synthesis after the normal reward. Defer to reconsider on a later clear. The discovery log survives defeat while active powers end with the run.
+
+Launch the core, then press Ultimate when Surge fills. Guardian covers the floor, Striker bombards marked targets, Magnetar suppresses fire, Phantom reflects with two extra wings, Titan enlarges the core and Engineer deploys support fire and repairs. The regular ability remains separate.

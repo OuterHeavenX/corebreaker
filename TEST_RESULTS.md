@@ -1,3 +1,9 @@
+# Evolution 0.7.0 verification
+
+- npm test passed 159 checks in eight files, up from 116. Coverage includes recipe eligibility, discovery, boss interactions, six ultimates, mastery and old mounts. npm run build passed. Phaser retains its 1.21 MB chunk warning.
+- Playwright Chromium passed qa/browser.cjs at seven sizes with offline Continue, qa/haven.cjs and qa/evolution.cjs. Run the latter against the same local production server as browser.cjs with CHROME and SHOTS set. The 375×667 scenario seeds pilot progress, legacy mounts and a stage-two upgrade, tracks Supernova, paints and launches Phantom, reloads synthesis and verifies discovery and deployment. See qa/screens/evolution.jpg.
+- Arsenal QA timed out during concurrent runs. An isolated rerun with a 30-second action timeout passed including the debug-assisted reward scenario. No physical devices, frame-rate guarantees or extended human balance trials.
+
 # Arsenal 0.6.0 verification
 
 - The 100-test Rebirth baseline passed. Arsenal passed 116 Vitest checks in seven files and npm run build (TypeScript, Vite and precache generation). Phaser still triggers the 1.21 MB vendor chunk warning.

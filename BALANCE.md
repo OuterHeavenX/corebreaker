@@ -15,3 +15,6 @@
 - Start with 18 shards and one reactor. Stage clears give two shards or six for a boss. Forge price is 14 minus Factory level. Crafting has a 10% Epic chance, otherwise Uncommon or Rare from Factory 3. Enhancement costs 4 plus current rank, capped at +10. Reroll costs 3. Salvage yields 2 plus twice rarity index plus enhancement.
 - Each 120 XP grants a level up to 100. Spend up to 99 points, five per skill. Full refund costs five shards. Ship bonuses are clamped after equipment, pilot and two/four piece bonuses. See loadout in src/arsenal.ts for caps.
 - Phoenix prevents one lethal hit per stage. Solar bursts every tenth direct hit. Frozen direct kills can shatter. Horizon lasts three seconds after a perfect return. Thunder arcs every third precision strike. Secondary bursts cannot trigger another signature burst.
+
+## Evolution
+Phantom, Titan and Engineer unlock at pilot ranks 7, 9 and 11. Each three credited clears on a hull grant +1% direct damage and +1 starting Surge, capped at ten ranks. Daily ignores these bonuses and tracked offers. Each run allows two evolutions and at most one choice per clear. Secondary damage bypasses the direct impact handler. Gravity fields and beam visuals each reuse a single slot per battle. Human win rates remain unmeasured.
