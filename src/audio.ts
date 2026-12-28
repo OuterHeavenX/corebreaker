@@ -1,5 +1,5 @@
 import type { Settings } from './types';
-type Cue = 'perfect' | 'paddle' | 'hit' | 'armor' | 'fire' | 'ice' | 'lightning' | 'rescue' | 'scrap' | 'damage' | 'ability' | 'phase' | 'victory' | 'defeat' | 'launch' | 'power' | 'combo' | 'clang' | 'bolt' | 'portal' | 'wall' | 'boom' | 'bigboom';
+type Cue = 'legendary' | 'mythic' | 'perfect' | 'paddle' | 'hit' | 'armor' | 'fire' | 'ice' | 'lightning' | 'rescue' | 'scrap' | 'damage' | 'ability' | 'phase' | 'victory' | 'defeat' | 'launch' | 'power' | 'combo' | 'clang' | 'bolt' | 'portal' | 'wall' | 'boom' | 'bigboom';
 /** Original, bounded Web Audio score. No downloads; starts only after a gesture. */
 class Soundtrack {
     private ctx?: AudioContext;
@@ -82,7 +82,7 @@ class Soundtrack {
         if (['hit', 'armor', 'paddle', 'bolt', 'clang'].includes(name) && now - this.last < (name === 'bolt' ? .09 : .025))
             return;
         this.last = now;
-        const notes: Record<Cue, number[]> = { perfect: [540, 810, 1080], paddle: [360], hit: [210], armor: [110], fire: [160, 240], ice: [950, 1400], lightning: [680, 1300], rescue: [523, 659, 784], scrap: [880, 1174], damage: [120, 70], ability: [220, 440, 880], phase: [110, 165, 220], victory: [523, 659, 784, 1046], defeat: [220, 196, 147], launch: [220, 660], power: [392, 523, 784, 1046], combo: [659, 880, 1318], clang: [1250, 830], bolt: [990], portal: [300, 900], wall: [180, 360], boom: [], bigboom: [] };
+        const notes: Record<Cue, number[]> = { legendary:[330,495,660,990], mythic:[155,310,465,620,930,1240], perfect: [540, 810, 1080], paddle: [360], hit: [210], armor: [110], fire: [160, 240], ice: [950, 1400], lightning: [680, 1300], rescue: [523, 659, 784], scrap: [880, 1174], damage: [120, 70], ability: [220, 440, 880], phase: [110, 165, 220], victory: [523, 659, 784, 1046], defeat: [220, 196, 147], launch: [220, 660], power: [392, 523, 784, 1046], combo: [659, 880, 1318], clang: [1250, 830], bolt: [990], portal: [300, 900], wall: [180, 360], boom: [], bigboom: [] };
         notes[name].forEach((f, i) => this.tone(f * pitch, name === 'victory' ? .35 : name === 'bolt' ? .06 : .16, name === 'bolt' ? .14 : .45, b, ['armor', 'damage'].includes(name) ? 'sawtooth' : 'triangle', i * .065, name === 'hit' ? 65 : undefined));
     }
     private tick() { if (!this.ctx || this.ctx.state !== 'running' || !this.music || document.hidden || this.mode === 'silent')

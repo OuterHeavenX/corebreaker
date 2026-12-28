@@ -8,3 +8,10 @@
 ## Rebirth release
 
 2,000 alloy is the undiscounted cost. Each transit rank cuts subsequent construction costs by 4%, rounded up. Building in district order costs 1,940. A five-alloy shipment grants 15 + 5 per transit rank in scrap. A blueprint rank costs its new rank times (11 minus Forge level). Recycling pays three per rank. Each ship can mount one fleet blueprint up to Mk 3. Each 15 housed citizens adds one scrap per stage. Tower interception recharges in 32 minus three seconds per level. Sorties grant three extra alloy on clear.
+
+## Arsenal tuning
+
+- One item per clear. Base probabilities from Common through Mythic are 30%, 29%, 23%, 12.5%, 4.7% and 0.8%. Boss clears and the fifth consecutive roll without Rare guarantee at least Rare. The twentieth roll without Legendary guarantees at least Legendary. Crafting does not advance the counters.
+- Start with 18 shards and one reactor. Stage clears give two shards or six for a boss. Forge price is 14 minus Factory level. Crafting has a 10% Epic chance, otherwise Uncommon or Rare from Factory 3. Enhancement costs 4 plus current rank, capped at +10. Reroll costs 3. Salvage yields 2 plus twice rarity index plus enhancement.
+- Each 120 XP grants a level up to 100. Spend up to 99 points, five per skill. Full refund costs five shards. Ship bonuses are clamped after equipment, pilot and two/four piece bonuses. See loadout in src/arsenal.ts for caps.
+- Phoenix prevents one lethal hit per stage. Solar bursts every tenth direct hit. Frozen direct kills can shatter. Horizon lasts three seconds after a perfect return. Thunder arcs every third precision strike. Secondary bursts cannot trigger another signature burst.

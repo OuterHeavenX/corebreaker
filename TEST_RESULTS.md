@@ -1,3 +1,10 @@
+# Arsenal 0.6.0 verification
+
+- The 100-test Rebirth baseline passed. Arsenal passed 116 Vitest checks in seven files and npm run build (TypeScript, Vite and precache generation). Phaser still triggers the 1.21 MB vendor chunk warning.
+- Added catalog, distinct artwork, 2,000 loot rolls, pity thresholds, migration, mounting, salvage protections, enhancement, training, set bonuses and five signature effect checks. Simulated a level 100 pilot with six +10 Mythic items and five cores on stages 1, 10 and 20. Instrumented stress scenarios check bounded state, not human win rates.
+- Playwright Chromium passed qa/browser.cjs (the seven sizes below, offline reload and Continue), qa/haven.cjs (Rebirth services), qa/arsenal.cjs (375×667 inventory, fitting, enhancement, crafting, locking, rerolls, filters, bulk cancellation and sale, skills, import and recovery). The fresh-save and seeded high-progress scenarios use disposable browser profiles. No physical hardware testing.
+- To reproduce Arsenal checks use the same dist setup described below. Set DEV to a running local Vite base URL with trailing slash for a separate debug-assisted clear. The Vite-only test seeds a pity counter and clears targets through the QA panel, then checks quick equip and reload without reward duplication. See qa/screens/arsenal.jpg. The reward screenshot is from that debug pass.
+
 # Rebirth 0.5.0 release verification
 
 100 Vitest tests passed across six files. Production build passed. The 1.21 MB Phaser chunk warning remains. Chromium touch emulation passed qa/browser.cjs at all seven viewports below, including a city purchase, offline reload, battle launch, pause, resume and offline Continue. qa/haven.cjs passed at 375×667 using a disposable high-progress save. It checks all district widths, paint, enhancement, cancellation, fitting, trade, persistence and a stage-five launch. Run it with the same setup as qa/browser.cjs. See qa/screens/haven.jpg. No physical device or hardware FPS tests.

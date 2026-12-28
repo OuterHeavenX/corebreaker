@@ -9,3 +9,11 @@ Haven is the destination for recovered alloy. Select a building on the skyline, 
 Use City from home or results. Tap a district and scroll for services. Buy ranks with alloy. Homes send an additional rescue on the first eligible kill. Medic repairs on rescues and provides kits at rank four. Research grants a fourth choice, charged elemental effects and a starting capacitor at levels 2, 3 and 5. Power charges Surge. Guard intercepts incoming shots. Transit discounts upgrades and reserves one shipment for the next non-daily run. Garden tracks victories and unlocks paint.
 
 Craft a blueprint at Forge and fit it to one or more ships at Fleet. Recycling requires confirmation and clears those mounts. Orbital Command offers a rescue and four single-boss challenges when no run is active. They have separate records and cannot advance campaign progress.
+
+## Arsenal
+
+Open Arsenal from the title or results screen. Equip the starter Cinder Dynamo, choose another unlocked ship to edit its separate loadout or select an empty slot to filter. Equipment is shared across ships. The Forge consumes permanent shards, separate from run scrap and city alloy. The Rebirth Factory still produces blueprints on its own mount. Its level also discounts the Arsenal Forge.
+
+Each stage clear records a single drop with the existing claim ledger. The reward goes into inventory immediately. Tap Info to compare the ship's effective bonuses, including any set threshold crossed. Quick equip changes the next stage loadout. Replacement keeps the previous item. Daily Challenge awards loot but ignores gear and skills. Select Stats to review effective bonuses or Pilot to spend service XP levels on permanent skills.
+
+Favorites and locks prevent dismantling. Lock also prevents rerolls. Bulk actions affect only filtered Common and Uncommon items across pages. Any item mounted on any ship is protected. Single-item dismantling requires confirmation even for unprotected gear.

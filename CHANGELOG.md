@@ -1,4 +1,10 @@
 # Changelog
+## 0.6.0 — Arsenal
+
+- Added six-slot loadouts, stage salvage, signature effects, set bonuses, Forge and the pilot skill trees.
+- Added protected inventory operations, quick equip, comparison and damaged-save recovery.
+- Preserved Rebirth blueprint upgrades, mounts, stage checkpoints and local records.
+
 ## 0.5.0 — Rebirth
 
 - Added district services, traffic, weather, repair animations, power, interception, lab bonuses, blueprint forging and fitting, shipment trading, paint and five sorties.

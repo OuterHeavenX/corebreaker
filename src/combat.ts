@@ -2,7 +2,7 @@ import { UPGRADES } from './data';
 import { RNG } from './sim';
 import type { Element, RunState } from './types';
 export const rank = (r: RunState, id: string) => r.upgrades[id] ?? 0;
-export const maxShield = (r: RunState) => 100 + 10 * rank(r, 'shield');
+export const maxShield = (r: RunState) => 100 + (r.mode==='daily'?0:r.gearShield??0) + 10 * rank(r, 'shield');
 export const synergyName = (e: Element[]) => ({ 'fire+ice': 'THERMAL SHOCK', 'ice+lightning': 'CONDUCTIVE FREEZE', 'fire+lightning': 'PLASMA ARC', 'ice+kinetic': 'SHATTER IMPACT', 'fire+kinetic': 'BREACHING CHARGE', 'kinetic+lightning': 'RAIL SURGE' }[[...e].sort().join('+')] ?? '');
 export interface Target {
     id: number;

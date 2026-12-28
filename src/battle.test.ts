@@ -169,3 +169,75 @@ it('switches off mounted components and the power plant in daily mode',()=>{
     s.hitPaddle(s.balls[0]);
     expect(s.energy).toBe(16);
 });
+
+describe('signature gear effects',()=>{
+    it('saves a fatal loss exactly once',()=>{
+        const {s,over}=battle();
+        s.kit.models.add(46);
+        s.damage(200,'test');expect(s.shield).toBe(25);
+        s.clock=3;s.damage(200,'test');expect(over).toHaveBeenCalledTimes(1);
+    });
+    it('opens a finite pickup field on perfect timing',()=>{
+        const {s}=battle();s.kit.models.add(42);
+        s.timing.record(0,200,220);s.clock=.1;
+        s.hitPaddle(s.balls[0]);expect(s.horizon).toBeCloseTo(3.1);
+    });
+    it('triggers Solar Heart only on the tenth direct strike',()=>{
+        const {s}=battle();s.kit.models.add(36);
+        const spy=vi.spyOn(s,'explode');
+        const target=s.spawnEnemy('scout',210,300,100);
+        for(let i=0;i<9;i++)s.hit(target,s.balls[0]);
+        expect(spy).not.toHaveBeenCalled();
+        s.hit(target,s.balls[0]);expect(spy).toHaveBeenCalledTimes(1);
+    });
+    it('shatters a frozen target without recursive secondary bursts',()=>{
+        const {s}=battle();s.kit.models.add(41);
+        const spy=vi.spyOn(s,'explode');
+        const targets=[200,222].map(x=>s.spawnEnemy('scout',x,320,1));
+        targets.forEach(t=>t.frozen=1);
+        s.applyDamage(targets[0],10,true);
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(targets[1].alive).toBe(false);
+    });
+    it('branches Thunder God on every third precision hit',()=>{
+        const {s}=battle();s.kit.models.add(54);
+        const target=s.spawnEnemy('scout',210,320,100),near=s.spawnEnemy('scout',240,320,10);
+        const ball=s.balls[0];ball.precision=true;
+        s.hit(target,ball);s.hit(target,ball);expect(near.hp).toBe(10);
+        s.hit(target,ball);expect(near.hp).toBeLessThan(10);
+    });
+});
+
+import {make,mount,loadout} from './arsenal';
+import {RNG as GearRNG} from './sim';
+for(const stage of [1,10,20]){
+    it('bounds a level 100, six-Mythic, five-core build on stage '+stage,()=>{
+        const {s,run,clear,over}=battle(stage);
+        const p=s.host.progress;
+        p.xp=12000;
+        p.arsenal.skills.fill(5);
+        p.arsenal.skills[19]=4;
+        const rng=new GearRNG(891);
+        for(let model=54;model<60;model++){
+            const item=make(p.arsenal,model,100,rng);
+            item.plus=10;
+            mount(p.arsenal,0,item);
+        }
+        run.elements=['fire','lightning'];
+        run.upgrades={charge:2,multiball:1,damage:4,chain:2,apex:1};
+        s.kit=loadout(p,run.ship);
+        expect(s.kit.models.size).toBe(6);
+        s.launch();s.splitCores();s.splitCores();
+        expect(s.balls).toHaveLength(5);
+        for(let i=0;i<14400&&!s.done;i++){
+            if(s.held||s.energy===100)s.launch();
+            if(i%600===0)s.applyPower('split');
+            const returning=s.balls.find(c=>c.vy>0);
+            if(returning)s.target=returning.x;
+            s.step(1/120);
+            if(s.balls.length>5 || s.bullets.length>36 || !Number.isFinite(s.shield+s.energy+s.score)) throw Error('unbounded state');
+        }
+        expect(s.score).toBeGreaterThan(0);
+        expect(clear.mock.calls.length+over.mock.calls.length).toBeLessThanOrEqual(1);
+    });
+}
