@@ -1,4 +1,14 @@
 # Changelog
+## 0.5.0-dev — Rebirth preview
+
+- Added Haven, persistent alloy, ten upgradeable districts, legacy credits and offline bundle caching.
+- Added browser regression harness and 20-stage maximum core simulations.
+
+## 0.4.0 — Impact
+
+- Added perfect deflections, charged Magnetar shots, deterministic bank guides and manual Surge.
+- Improved moving contacts, corner normals, touch steering, combat HUD, return audio and ship details.
+
 
 ## 0.3.0 — Overcharge
 
