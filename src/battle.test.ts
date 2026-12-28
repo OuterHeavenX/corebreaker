@@ -117,3 +117,55 @@ describe('Impact controls', () => {
         expect(s.balls[0].vy).toBeLessThan(0);
     });
 });
+
+it('notifies defeat once on fatal shield damage',()=>{
+    const {s,over}=battle();
+    s.damage(100,'test');
+    s.damage(100,'test');
+    expect(s.done).toBe(true);
+    expect(over).toHaveBeenCalledTimes(1);
+});
+for(let stage=1;stage<=20;stage++){
+    it('stress tests five cores and all powers in stage '+stage,()=>{
+        const {s,run,clear,over}=battle(stage);
+        run.elements=['fire','lightning'];
+        run.upgrades={damage:4,charge:2,wide:3,apex:1,chain:2};
+        s.launch();
+        for(let i=0;i<4;i++) s.splitCores();
+        expect(s.balls.length).toBe(5);
+        for(let frame=0;frame<14400 && !s.done;frame++){
+            if(s.held) s.launch();
+            if(frame%1080===0){
+                for(const id of ['split','blaster','wide','barrier','overcharge'] as const) s.applyPower(id);
+            }
+            const b=s.balls.find(b=>b.vy>0);
+            if(b) s.target=b.x;
+            s.step(1/120);
+            if(s.balls.length>5 || s.balls.some(b=>!Number.isFinite(b.x+b.y+b.vx+b.vy))) throw Error('Invalid core state');
+        }
+        expect(clear.mock.calls.length+over.mock.calls.length).toBeLessThanOrEqual(1);
+        expect(s.score).toBeGreaterThan(0);
+    });
+}
+
+it('intercepts once, then lets projectiles through while the tower recharges',()=>{
+    const {s}=battle();
+    s.host.progress.city.levels[5]=2;
+    const shot=()=>s.bullets.push({x:210,y:674,vx:0,vy:0,view:visual()});
+    shot();s.step(1/120);
+    expect(s.shield).toBe(100);
+    shot();s.step(1/120);
+    expect(s.shield).toBe(96);
+});
+it('switches off mounted components and the power plant in daily mode',()=>{
+    const {s,run}=battle();
+    Object.assign(s.host.progress.city,{parts:[0,0,2],fit:[2,-1,-1]});
+    s.host.progress.city.levels[4]=4;
+    expect(s.rig(2)).toBe(2);
+    s.hitPaddle(s.balls[0]);
+    expect(s.energy).toBe(10);
+    run.mode='daily';
+    expect(s.rig(2)).toBe(0);
+    s.hitPaddle(s.balls[0]);
+    expect(s.energy).toBe(16);
+});

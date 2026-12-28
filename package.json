@@ -1,11 +1,11 @@
 {
   "name": "last-defense-corebreaker",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node tools/offline.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "check": "tsc -b --pretty false"

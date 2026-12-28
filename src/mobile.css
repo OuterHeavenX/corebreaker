@@ -68,3 +68,51 @@ button:active:not(:disabled){transform:scale(.96)}
 .play-controls [data-launch]:disabled{opacity:1;color:#a5c4d6;border-color:#31546e;background:#081c2c}
 .game-layout{user-select:none;-webkit-user-select:none;touch-action:none}
 body:has(.game):before,body:has(.game):after{animation-play-state:paused}
+.city{max-width:495px;margin:10px auto}
+.city .census{display:flex;justify-content:space-between;color:#ffda90;letter-spacing:.1em;font-size:14px}
+.city b,.city h3{color:#92f6ff}
+.city p{font-size:14px;line-height:1.35;margin:8px 0 13px;color:#b0cadb}
+.city h3{margin:16px 0 0}
+.sky{isolation:isolate;position:relative;background:linear-gradient(#061226,#236082 35%,#091423 86%);display:grid;grid-template-columns:repeat(5,1fr);overflow:hidden;gap:12px 0;padding:10px 0;border-block:1px solid #518796}
+.vista{position:absolute;width:100%;height:100%;z-index:-1;background:rgba(57,174,207,var(--light))}
+.sky button{min-width:0;padding:0;border:0;background:none;box-shadow:none;border-radius:0;align-self:end}
+.sky button svg{display:block;width:100%}
+.sky small{display:block;font:600 clamp(10px,2.7vw,13px) system-ui;letter-spacing:0;padding:4px 0;background:#071222da}
+.sky [aria-pressed=true] small{background:#8bfaff;color:#001829}
+.sky [aria-pressed=true] svg{filter:drop-shadow(0 0 5px #51faff)}
+.train,.drone{animation:cross 8s linear infinite}
+.drone{animation-duration:14s;animation-direction:reverse}
+.still *{animation:none}
+@keyframes cross{from{transform:translateX(-60px)}to{transform:translateX(350px)}}
+@media(prefers-reduced-motion:reduce){.sky *{animation:none}}
+.city .actions{display:flex;flex-wrap:nowrap;gap:5px}
+.city button:not([data-site]){font-size:12px;padding:8px 10px;border-radius:4px}
+.city .actions button{flex:1}
+.city .actions .primary{flex:1.55}
+.restore{height:3px;background:#174054;margin-top:8px}
+.restore i{display:block;background:#7cffff;height:100%}
+.services{border-block:1px solid #356177;margin-top:12px;padding:4px 0}
+.services button{margin:3px}
+.service-row{padding:8px 0;font-size:13px}
+.preview{display:block;width:150px;margin:auto}
+.sky{padding:12% 0 0;gap:6vw 0;row-gap:clamp(20px,6vw,30px);background:#061529}
+.vista{inset:0;background:linear-gradient(#071927,#24537b 32%,#091726 64%);animation:day 85s ease-in-out infinite}
+.sky:after{content:"";position:absolute;inset:0;pointer-events:none;background:rgba(70,218,244,var(--light));mix-blend-mode:soft-light}
+.sky button{position:relative;color:#e2f5ff}
+.sky [aria-pressed=true] svg{filter:drop-shadow(0 0 4px #66ffff)}
+.sky .rising svg{transform-origin:50% 90%;animation:rise .85s ease-out}
+.fly,.walk{animation:cross 13s linear infinite backwards}
+.walk{animation-duration:65s}
+.signal{animation:blink 2s alternate infinite}
+.dish{transform-box:fill-box;transform-origin:center;animation:radar 6s linear infinite}
+.smoke{animation:smoke 4s infinite}
+.rain{animation:rainfall 1s linear infinite,showers 49s infinite}
+@keyframes showers{0%,42%,100%{opacity:0}55%,80%{opacity:.26}}
+@keyframes rainfall{to{transform:translate(-14px,40px)}}
+@keyframes radar{50%{transform:scaleX(-1)}}
+@keyframes blink{to{opacity:.23}}
+@keyframes rise{from{transform:scaleY(.64);filter:brightness(2)}}
+@keyframes smoke{from{opacity:.5}to{opacity:0;transform:translate(12px,-36px)}}
+@keyframes day{0%,100%{filter:brightness(.72)}45%,55%{filter:brightness(1.55) saturate(.72)}}
+.city.still *{animation:none!important}
+@media(prefers-reduced-motion:reduce){.sky *{animation:none!important}}

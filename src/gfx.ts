@@ -291,7 +291,7 @@ function radial(c: Ctx, cx: number, cy: number, r: number, stops: [number, strin
 
 const rand = (seed: number) => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 
-export function buildTextures(scene: Phaser.Scene, o: { ship: ShipId; width: number; region: number; W: number; H: number; restored: boolean }) {
+export function buildTextures(scene: Phaser.Scene, o: { paint?:number; ship: ShipId; width: number; region: number; W: number; H: number; restored: boolean }) {
     const hue = REGION_HUES[o.region], next = rand(1337 + o.region * 97);
     // --- light primitives
     make(scene, 'orb', 64, 64, c => radial(c, 32, 32, 32, [[0, 'rgba(255,255,255,1)'], [.22, 'rgba(255,255,255,.62)'], [.55, 'rgba(255,255,255,.16)'], [1, 'rgba(255,255,255,0)']]), 1);
@@ -302,7 +302,7 @@ export function buildTextures(scene: Phaser.Scene, o: { ship: ShipId; width: num
         make(scene, `e-${kind}`, w + PAD * 2, h + PAD * 2, c => hull(c, w, h, ENEMY_COLORS[kind], kind));
     ROW_COLORS.forEach((rowColor, i) => make(scene, `e-scout-${i}`, 48 + PAD * 2, 25 + PAD * 2, c => hull(c, 48, 25, rowColor, 'scout')));
     // --- ship
-    const color = SHIP_COLORS[o.ship];
+    const color = o.paint || SHIP_COLORS[o.ship];
     make(scene, 'paddle', o.width + PAD * 2, 14 + PAD * 2 + 8, c => paddle(c, o.width, color));
     make(scene, 'paddle-wide', o.width * 1.4 + PAD * 2, 14 + PAD * 2 + 8, c => paddle(c, o.width * 1.4, color));
     // --- enemy fire

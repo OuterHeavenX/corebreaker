@@ -48,6 +48,7 @@ export interface Settings {
     crisp?: boolean;
 }
 export interface Progress {
+    city: import("./city").City;
     version: 2;
     xp: number;
     rank: number;
@@ -70,6 +71,7 @@ export interface RunState {
     elements: Element[];
     seed: number;
     claimed: string[];
+    operation?: boolean;
     phase?: 'battle' | 'upgrade' | 'shop';
     offers?: string[];
     shopBought?: boolean;

@@ -1,3 +1,7 @@
+/// <reference types="vite/client" />
+import { build, awardStage, settle, fleet, operations, prepare } from './city';
+import { serviceAction } from './services';
+import { cityView } from './skyline';
 import Phaser from 'phaser';
 import './style.css';
 import './mobile.css';
@@ -19,8 +23,8 @@ function persist() { audio.settings = progress.settings; audio.apply(); if (!sav
 function shell(content: string, gameMode = false) { app.innerHTML = `<div class="app"><header class="topbar"><div class="brand">LAST DEFENSE <small>COREBREAKER</small></div><div class="hud"><span>RANK <b>${progress.rank}</b></span><span>RESCUES <b>${progress.rescues}</b></span></div></header><main class="screen ${gameMode ? 'game' : ''}">${content}</main><footer class="footer">${VERSION_NAME} v${VERSION} · LOCAL SAVE</footer></div><div id="toast" class="toast"></div>`; }
 function toast(text: string) { const el = document.querySelector('#toast'); if (!el)
     return; el.textContent = text; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => el.classList.remove('show'), 1800); }
-function home() { closeModal(); audio.mode = 'menu'; audio.intensity = 0; game?.destroy(true); game = undefined; shell(`<section class="hero"><div class="eyebrow">THE CITY STILL HAS A HEARTBEAT</div><h1>LAST DEFENSE<span>COREBREAKER</span></h1><p class="subtitle">Drive an unstable energy core through the invasion fleet. Rescue survivors. Rebuild what remains. Every rebound is a decision.</p><div class="actions">${progress.run ? '<button class="primary" data-a="continue">CONTINUE RUN</button>' : ''}<button class="primary" data-a="new">NEW RUN</button><button data-a="hangar">HANGAR</button><button data-a="how">HOW TO PLAY</button><button data-a="settings">SETTINGS</button></div>${(['campaign', 'quick', 'endless', 'daily'] as const).some(best) ? `<div class="records">${(['campaign', 'quick', 'endless', 'daily'] as const).filter(best).map(m => `<span>${MODE_NAMES[m]} <b>${fmt(best(m))}</b></span>`).join('')}</div>` : ''}</section>`); bind({ continue: () => resumeRun(), new: modeSelect, hangar, how, settings }); }
-function resumeRun() { const run = progress.run!; if (run.phase === 'upgrade') {
+function home() { closeModal(); audio.mode = 'menu'; audio.intensity = 0; game?.destroy(true); game = undefined; shell(`<section class="hero"><div class="eyebrow">THE CITY STILL HAS A HEARTBEAT</div><h1>LAST DEFENSE<span>COREBREAKER</span></h1><p class="subtitle">Drive an unstable energy core through the invasion fleet. Rescue survivors. Rebuild what remains. Every rebound is a decision.</p><div class="actions">${progress.run ? '<button class="primary" data-a="continue">CONTINUE RUN</button>' : ''}<button class="primary" data-a="new">NEW RUN</button><button data-a="city">CITY</button><button data-a="hangar">MEMORIAL</button><button data-a="how">HOW TO PLAY</button><button data-a="settings">SETTINGS</button></div>${(['campaign', 'quick', 'endless', 'daily'] as const).some(best) ? `<div class="records">${(['campaign', 'quick', 'endless', 'daily'] as const).filter(best).map(m => `<span>${MODE_NAMES[m]} <b>${fmt(best(m))}</b></span>`).join('')}</div>` : ''}</section>`); bind({ continue: () => resumeRun(), new: modeSelect, city: () => city(), hangar, how, settings }); }
+function resumeRun() { const run = progress.run!; if(!run.elements.length) return elementPick(); if (run.phase === 'upgrade') {
     upgradeScreen();
     return;
 } if (run.phase === 'shop') {
@@ -32,17 +36,23 @@ function modeSelect() { shell(`<section class="panel"><div class="eyebrow">SELEC
     toast('CLEAR CAMPAIGN TO UNLOCK');
     return;
 } shipSelect(mode); }); bind({ back: home }); }
-function shipSelect(mode: RunState['mode']) { shell(`<section class="panel"><div class="eyebrow">CHOOSE DEFENSE SHIP</div><h2>Hangar launch</h2><div class="grid">${SHIPS.map(s => `<button class="card ${progress.rank < s.unlockRank ? 'locked' : ''}" data-ship="${s.id}"><span class="badge">${s.ability}</span><h3>${s.name}</h3><p>${s.description}</p><small>${progress.rank < s.unlockRank ? `UNLOCK: PILOT RANK ${s.unlockRank}` : 'READY'}</small></button>`).join('')}</div><p><button data-a="back">BACK</button></p></section>`); document.querySelectorAll<HTMLElement>('[data-ship]').forEach(x => x.onclick = () => { const ship = x.dataset.ship as ShipId; const def = SHIPS.find(s => s.id === ship)!; if (progress.rank < def.unlockRank) {
+function shipSelect(mode: RunState['mode'], sortie?:number) {
+    const canFly=(id:ShipId)=>mode==='daily'?progress.rank>=SHIPS.find(ship=>ship.id===id)!.unlockRank:fleet(progress).includes(id);
+    shell(`<section class="panel"><div class="eyebrow">CHOOSE DEFENSE SHIP</div><h2>Hangar launch</h2><div class="grid">${SHIPS.map(s => `<button class="card ${!canFly(s.id) ? 'locked' : ''}" data-ship="${s.id}"><span class="badge">${s.ability}</span><h3>${s.name}</h3><p>${s.description}</p><small>${!canFly(s.id) ? `UNLOCK: PILOT RANK ${s.unlockRank}` : 'READY'}</small></button>`).join('')}</div><p><button data-a="back">BACK</button></p></section>`); document.querySelectorAll<HTMLElement>('[data-ship]').forEach(x => x.onclick = () => { const ship = x.dataset.ship as ShipId; const def = SHIPS.find(s => s.id === ship)!; if (!canFly(ship)) {
     toast(`REQUIRES RANK ${def.unlockRank}`);
     return;
-} progress.selectedShip = ship; progress.run = newRun(mode, ship, mode === 'daily' ? dailySeed() : Date.now() >>> 0); persist(); elementPick(); }); bind({ back: modeSelect }); }
+} progress.selectedShip = ship; progress.run = newRun(mode, ship, mode === 'daily' ? dailySeed() : Date.now() >>> 0); if(sortie!==undefined){
+    progress.run.operation=true;
+    progress.run.stage=operations[sortie][1];
+}
+prepare(progress);
+persist(); elementPick(); }); bind({ back: modeSelect }); }
 function elementPick() { shell(`<section class="panel"><div class="eyebrow">CORE CALIBRATION</div><h2>Choose an initial modifier</h2><p>You may equip a second element later. Every pairing creates an explicit synergy.</p><div class="grid">${Object.entries(ELEMENTS).map(([id, e]) => `<button class="card" data-element="${id}"><h3>${e.name}</h3><p>${e.description}</p></button>`).join('')}</div></section>`); document.querySelectorAll<HTMLElement>('[data-element]').forEach(x => x.onclick = () => { progress.run!.elements = [x.dataset.element as any]; persist(); startBattle(progress.run!); }); }
 function startBattle(run: RunState) { game?.destroy(true); shell(`<div class="game-layout"><aside class="side">MOVE<br>Drag · Mouse · A/D · Stick<br><br>LAUNCH<br>Tap · Click · Space · A<br><br>ABILITY<br>E · Shift · Button<br><br>POWER CAPSULES<br>${Object.values(POWERS).map(p => p.label).join(' · ')}</aside><div id="game" class="game-shell"></div><aside class="side">${STAGES[(run.stage - 1) % 20].objective}<br><br>${synergy(run.elements) || 'Equip two elements to activate a synergy.'}</aside></div>`, true); game = createGame('game', { progress, run, onHud: h => { const hud = document.querySelector<HTMLElement>('.hud'); if (hud && hud.dataset.last !== [Math.ceil(h.shield), h.scrap, h.stage].join()) { hud.dataset.last = [Math.ceil(h.shield), h.scrap, h.stage].join();
         hud.innerHTML = `<span>CITY SHIELD <b>${Math.ceil(h.shield)}</b></span><span>SCRAP <b>${h.scrap}</b> · STAGE ${h.stage}</span>`; } }, toast, onPause: pause, onStageClear: stageClear, onGameOver: gameOver }); }
 function pause() { if (document.querySelector('.modal'))
     return; game?.scene.pause('battle'); modal(`<div class="eyebrow">TACTICAL PAUSE</div><h2>Action suspended</h2><p>Resume continues this battle. Returning to command restarts from the saved stage beginning.</p><div class="actions"><button class="primary" data-m="resume">RESUME</button><button data-m="settings">SETTINGS</button><button data-m="quit">RETURN TO COMMAND</button></div>`, { resume: () => { audio.unlock(); closeModal(); game?.scene.resume('battle'); }, settings: () => { closeModal(); game?.destroy(true); game = undefined; progress = load(); settings(); }, quit: () => { progress = load(); home(); } }); }
-function stageClear() { game?.scene.pause('battle'); audio.mode = 'menu'; const run = progress.run!; const key = `${run.mode}:${run.stage}`; if (!run.claimed.includes(key)) {
-    run.claimed.push(key);
+function stageClear() { game?.scene.pause('battle'); audio.mode = 'menu'; const run = progress.run!; if (awardStage(progress)) {
     run.scrap += STAGES[(run.stage - 1) % 20].reward;
     progress.xp += 25 + run.stage * 2;
     progress.rank = 1 + Math.floor(progress.xp / 120);
@@ -52,17 +62,18 @@ function stageClear() { game?.scene.pause('battle'); audio.mode = 'menu'; const 
         progress.unlocks.push('striker');
     if (progress.rank >= 5 && !progress.unlocks.includes('magnetar'))
         progress.unlocks.push('magnetar');
-} if (run.mode === 'campaign' && run.stage >= 20) {
+} if(run.operation){ results('SORTIE COMPLETE');return; }
+if (run.mode === 'campaign' && run.stage >= 20) {
     ending();
     return;
 } if ((run.mode === 'quick' || run.mode === 'daily') && run.stage >= 5) {
     results('SIEGE CARRIER DESTROYED');
     return;
-} run.phase = run.stage % 5 === 0 ? 'shop' : 'upgrade'; run.offers = choices(run).map(u => u.id); run.shopBought = false; run.shopRerolls = 0; persist(); if (run.phase === 'shop')
+} run.phase = run.stage % 5 === 0 ? 'shop' : 'upgrade'; run.offers = choices(run,0,run.mode!=='daily' && progress.city.levels[2]>=2?4:3).map(u => u.id); run.shopBought = false; run.shopRerolls = 0; persist(); if (run.phase === 'shop')
     shop();
 else
     upgradeScreen(); }
-function upgradeScreen() { const run = progress.run!; const opts = (run.offers ?? choices(run).map(u => u.id)).map(id => UPGRADES.find(u => u.id === id)).filter((u): u is UpgradeDef => !!u); const elements = run.elements.length < 2 ? Object.entries(ELEMENTS).filter(([id]) => !run.elements.includes(id as any)) : []; modal(`<div class="eyebrow">STAGE SECURED</div><h2>Choose one upgrade</h2><p>Score ${fmt(run.score ?? 0)} · Shield ${Math.ceil(run.shield)} · Scrap ${run.scrap} · ${synergy(run.elements) || 'Single element core'}</p><div class="grid">${opts.map(u => upgradeCard(u)).join('')}${elements.map(([id, e]) => `<button class="card" data-m="element-${id}"><span class="rarity">SECOND ELEMENT</span><h3>${e.name}</h3><p>${e.description}</p><p>${synergy([...run.elements, id as any])}</p></button>`).join('')}</div>${!opts.length ? '<button data-m="supply">SUPPLY CACHE · +20 SCRAP</button>' : ''}`, { ...Object.fromEntries(opts.map(u => [`u-${u.id}`, () => { run.upgrades[u.id] = (run.upgrades[u.id] ?? 0) + 1; if (u.id === 'shield')
+function upgradeScreen() { const run = progress.run!; const opts = (run.offers ?? choices(run,0,run.mode!=='daily' && progress.city.levels[2]>=2?4:3).map(u => u.id)).map(id => UPGRADES.find(u => u.id === id)).filter((u): u is UpgradeDef => !!u); const elements = run.elements.length < 2 ? Object.entries(ELEMENTS).filter(([id]) => !run.elements.includes(id as any)) : []; modal(`<div class="eyebrow">STAGE SECURED</div><h2>Choose one upgrade</h2><p>Score ${fmt(run.score ?? 0)} · Shield ${Math.ceil(run.shield)} · Scrap ${run.scrap} · ${synergy(run.elements) || 'Single element core'}</p><div class="grid">${opts.map(u => upgradeCard(u)).join('')}${elements.map(([id, e]) => `<button class="card" data-m="element-${id}"><span class="rarity">SECOND ELEMENT</span><h3>${e.name}</h3><p>${e.description}</p><p>${synergy([...run.elements, id as any])}</p></button>`).join('')}</div>${!opts.length ? '<button data-m="supply">SUPPLY CACHE · +20 SCRAP</button>' : ''}`, { ...Object.fromEntries(opts.map(u => [`u-${u.id}`, () => { run.upgrades[u.id] = (run.upgrades[u.id] ?? 0) + 1; if (u.id === 'shield')
             run.shield += 10; audio.cue('ability'); nextStage(); }])), ...Object.fromEntries(elements.map(([id]) => [`element-${id}`, () => { run.elements.push(id as any); audio.cue('ability'); nextStage(); }])), supply: () => { run.scrap += 20; nextStage(); } }); }
 function shop() { const run = progress.run!, repairCost = Math.ceil(40 * (1 - .2 * (run.upgrades.repair ?? 0))), reroll = 15 + 15 * (run.shopRerolls ?? 0); const offers = (run.offers ?? []).map(id => UPGRADES.find(u => u.id === id)).filter((u): u is UpgradeDef => !!u); modal(`<div class="eyebrow">CARRIER DOWN · FIELD DEPOT</div><h2>Refit before the next region</h2><p>SCRAP ${run.scrap} · SHIELD ${Math.ceil(run.shield)}/${maxShield(run)}</p><div class="grid"><button class="card" data-m="repair" ${run.scrap < repairCost || run.shield >= maxShield(run) ? 'disabled' : ''}><h3>Repair +35</h3><p>${repairCost} scrap · capped at maximum shield</p></button><button class="card" data-m="kit" ${run.scrap < 30 || run.consumable ? 'disabled' : ''}><h3>Portable repair kit</h3><p>30 scrap · activate in battle for +25 shield. Carry one.</p></button>${!run.shopBought ? offers.map(u => `<button class="card r-${u.rarity}" data-m="buy-${u.id}" ${run.scrap < 60 ? 'disabled' : ''}><span class="rarity">${u.rarity} · 60 SCRAP</span><h3>${u.name}</h3><p>${u.description}</p></button>`).join('') : '<p>Upgrade purchased.</p>'}</div><div class="actions"><button data-m="reroll" ${run.scrap < reroll || run.shopBought ? 'disabled' : ''}>REROLL · ${reroll}</button><button class="primary" data-m="continue">DEPLOY STAGE ${run.stage + 1}</button><button data-m="home">SAVE & COMMAND</button></div>`, { repair: () => { if (buy(run, 'repair')) {
         persist();
@@ -75,7 +86,7 @@ function shop() { const run = progress.run!, repairCost = Math.ceil(40 * (1 - .2
         } shop(); }])), reroll: () => { if (run.scrap >= reroll && !run.shopBought) {
         run.scrap -= reroll;
         run.shopRerolls = (run.shopRerolls ?? 0) + 1;
-        run.offers = choices(run, run.shopRerolls * 7919).map(u => u.id);
+        run.offers = choices(run, run.shopRerolls * 7919,progress.city.levels[2]>=2?4:3).map(u => u.id);
         persist();
     } shop(); }, continue: nextStage, home }); }
 function upgradeCard(u: UpgradeDef) { return `<button class="card upgrade r-${u.rarity}" data-m="u-${u.id}"><span class="rarity">${u.rarity} · RANK ${((progress.run!.upgrades[u.id] ?? 0) + 1)}/${u.maxRank}</span><h3>${u.name}</h3><p>${u.description}</p></button>`; }
@@ -86,22 +97,55 @@ function results(title: string) {
     audio.mode = 'menu';
     game?.destroy(true);
     game = undefined;
-    const run = progress.run!, score = run.score ?? 0, key = `score:${run.mode}`, previous = progress.records[key] ?? 0, record = score > previous;
+    const run = progress.run!, score = run.score ?? 0, key = run.operation ? `sortie:${run.stage}` : `score:${run.mode}`, previous = progress.records[key] ?? 0, record = score > previous;
     if (record)
         progress.records[key] = score;
-    progress.rescues += run.rescued ?? 0;
+    settle(progress, run.rescued ?? 0);
     progress.xp += Math.floor(run.stage * 8 + (run.rescued ?? 0) * 2);
     progress.rank = 1 + Math.floor(progress.xp / 120);
     progress.run = undefined;
     persist();
-    shell(`<section class="panel"><div class="eyebrow">AFTER-ACTION REPORT · ${MODE_NAMES[run.mode]}</div><h2>${title}</h2><div class="scoreline ${record ? 'record' : ''}"><span>${record ? 'NEW RECORD' : 'SCORE'}</span><b>${fmt(score)}</b><small>${record ? (previous ? `PREVIOUS BEST ${fmt(previous)}` : 'FIRST RECORDED RUN') : `BEST ${fmt(previous)}`}</small></div><div class="grid stats"><div class="card"><h3>STAGE</h3><p>${run.stage}</p></div><div class="card"><h3>SERVICE XP</h3><p>${progress.xp} · RANK ${progress.rank}</p></div><div class="card"><h3>RESCUED THIS RUN</h3><p>${run.rescued ?? 0}</p></div></div><div class="actions" style="margin-top:16px"><button class="primary" data-a="again">RUN IT BACK</button><button data-a="home">RETURN TO COMMAND</button></div></section>`);
-    bind({ home, again: () => shipSelect(run.mode) });
+    shell(`<section class="panel"><div class="eyebrow">AFTER-ACTION REPORT · ${MODE_NAMES[run.mode]}</div><h2>${title}</h2><div class="scoreline ${record ? 'record' : ''}"><span>${record ? 'NEW RECORD' : 'SCORE'}</span><b>${fmt(score)}</b><small>${record ? (previous ? `PREVIOUS BEST ${fmt(previous)}` : 'FIRST RECORDED RUN') : `BEST ${fmt(previous)}`}</small></div><div class="grid stats"><div class="card"><h3>STAGE</h3><p>${run.stage}</p></div><div class="card"><h3>SERVICE XP</h3><p>${progress.xp} · RANK ${progress.rank}</p></div><div class="card"><h3>RESCUED THIS RUN</h3><p>${run.rescued ?? 0}</p></div></div><div class="actions" style="margin-top:16px"><button class="primary" data-a="again">RUN IT BACK</button><button data-a="city">CITY · ${progress.city.funds} ALLOY</button><button data-a="home">RETURN TO COMMAND</button></div></section>`);
+    bind({ home, city:()=>city(), again: () => shipSelect(run.mode, run.operation?operations.findIndex(op=>op[1]===run.stage):undefined) });
 }
 function ending() { progress.campaignBest = 20; if (!progress.unlocks.includes('endless'))
     progress.unlocks.push('endless'); persist(); results('CITADEL PRIME DESTROYED'); }
 function modal(html: string, actions: Record<string, () => void>) { closeModal(); document.body.insertAdjacentHTML('beforeend', `<div class="modal"><section class="panel">${html}</section></div>`); document.querySelectorAll<HTMLElement>('[data-m]').forEach(x => x.onclick = () => actions[x.dataset.m!]?.()); }
 function closeModal() { document.querySelector('.modal')?.remove(); }
-function hangar() { shell(`<section class="panel"><div class="eyebrow">PERMANENT PROGRESSION</div><h2>City restoration</h2><p>Pilot Rank ${progress.rank} · Service XP ${progress.xp} · Total rescues ${progress.rescues}</p><div class="grid">${['Residential lights', 'Transit station', 'Field hospital', 'Defense tower', 'Memorial garden'].map((x, i) => `<div class="card ${progress.rescues < (i + 1) * 5 ? 'locked' : ''}"><h3>${x}</h3><p>${progress.rescues >= (i + 1) * 5 ? 'RESTORED' : `${(i + 1) * 5 - progress.rescues} more rescues required`}</p></div>`).join('')}</div><p><button data-a="back">BACK</button></p></section>`); bind({ back: home }); }
+function city(site = 0, slot=0, constructing=false, scroll=0) {
+    shell(cityView(progress,site,slot,constructing));
+    const panel=document.querySelector<HTMLElement>('.screen')!;
+    panel.scrollTop=scroll;
+    const refresh=(newSlot=slot)=>city(site,newSlot,false,panel.scrollTop);
+    document.querySelectorAll<HTMLButtonElement>('[data-service]').forEach(button=>button.onclick=()=>{
+        const id=button.dataset.service!, i=Number(id.slice(-1));
+        if(id.startsWith('op') && !progress.run && i<progress.city.levels[7])return shipSelect('quick',i);
+        if(id.startsWith('ship'))return refresh(i);
+        const apply=()=>{
+            closeModal();
+            if(!serviceAction(progress,slot,id))return;
+            refresh();
+            persist();
+            audio.cue('power');
+        };
+        if(id.startsWith('recycle')){
+            modal('<h2>Recycle blueprint?</h2><p>All ranks will be dismantled and removed from every ship.</p><button data-m="accept">RECYCLE</button> <button data-m="cancel">CANCEL</button>',{accept:apply,cancel:closeModal});
+        }else apply();
+    });
+    bind({
+        back: home,
+        fight: () => progress.run ? resumeRun() : modeSelect(),
+        build: () => {
+            if (!build(progress.city,site)) return;
+            city(site,slot,true,panel.scrollTop);
+            persist();
+            audio.cue('victory');
+        }
+    });
+    document.querySelectorAll<HTMLButtonElement>('[data-site]').forEach(button =>
+        button.onclick = () => city(Number(button.dataset.site)));
+}
+function hangar() { shell(`<section class="panel"><div class="eyebrow">PERMANENT PROGRESSION</div><h2>Rescue milestones</h2><p>Pilot Rank ${progress.rank} · Service XP ${progress.xp} · Total rescues ${progress.rescues}</p><div class="grid">${['Residential lights', 'Transit station', 'Field hospital', 'Defense tower', 'Memorial garden'].map((x, i) => `<div class="card ${progress.rescues < (i + 1) * 5 ? 'locked' : ''}"><h3>${x}</h3><p>${progress.rescues >= (i + 1) * 5 ? 'RESTORED' : `${(i + 1) * 5 - progress.rescues} more rescues required`}</p></div>`).join('')}</div><p><button data-a="back">BACK</button></p></section>`); bind({ back: home }); }
 function how() { shell(`<section class="panel"><div class="eyebrow">FIELD MANUAL</div><h2>How to play</h2><p>Move to aim before launch. Sweep into the returning core near center for a perfect charged hit. At 100% tap SURGE (Space or A) for four extra seconds of Overcharge. Magnetar can capture with Ability, charge for 1.2 seconds, then drag and release to fire.</p><p>Move the defense ship to reflect the core. Where the core meets the paddle controls its angle: center hits rise vertically; edge hits cut diagonally. Destroy every required target, catch cyan rescue capsules and gold scrap, and dodge orange enemy fire. A core that meets enemy fire in flight destroys it.</p><p><b>Power capsules</b> fall from destroyed targets, and every eighth hit of an unbroken combo guarantees one:</p><ul class="powers">${Object.values(POWERS).map(p => `<li><b style="color:#${p.color.toString(16).padStart(6, '0')}">${p.label}</b> ${p.help}</li>`).join('')}</ul><p>Combos also multiply your score, up to 5×. Losing your last core breaks the combo. Later regions add moving formations, steel bumpers, plasma lanes, portals, gravity wells and blackouts.</p><p>Missing the final core or taking a projectile hit damages City Shield. A run ends at zero. Upgrades reset after a run; Service XP, ships, records, and city restoration persist.</p><p>Saves remain in this browser and do not sync automatically. Export a JSON backup when moving devices.</p><p><button data-a="back">BACK</button></p></section>`); bind({ back: home }); }
 function settings() { const s = progress.settings; shell(`<section class="panel"><div class="eyebrow">SYSTEMS</div><h2>Settings & accessibility</h2>${range('music', 'Music', s.music, 0, 1, .05)}${range('sfx', 'Effects', s.sfx, 0, 1, .05)}${range('shake', 'Screen shake', s.shake, 0, 1, .05)}${range('touchSensitivity', 'Touch sensitivity', s.touchSensitivity, .5, 2, .1)}${toggle('reducedMotion', 'Reduced motion', s)}${toggle('crisp', 'High-resolution rendering (turn off if it stutters)', s)}${toggle('highContrast', 'High-contrast core', s)}${toggle('largeCore', 'Larger core (easier collisions)', s)}${toggle('directTouch', 'Direct-position touch', s)}${toggle('leftHanded', 'Left-handed ability button', s)}${toggle('assistSpeed', 'Assist: slower core', s)}${toggle('assistWidth', 'Assist: wider paddle', s)}${toggle('assistBullets', 'Assist: slower projectiles', s)}<div class="actions" style="margin-top:18px"><button data-a="export">EXPORT SAVE</button><label><input id="import" type="file" accept="application/json" hidden><button type="button" data-a="import">IMPORT SAVE</button></label><button class="danger" data-a="reset">RESET PROGRESS</button><button class="primary" data-a="back">DONE</button></div></section>`); document.querySelectorAll<HTMLInputElement>('[data-setting]').forEach(x => x.oninput = () => { const k = x.dataset.setting as keyof Settings; (s as any)[k] = x.type === 'checkbox' ? x.checked : Number(x.value); persist(); }); bind({ export: () => exportSave(progress), import: () => document.querySelector<HTMLInputElement>('#import')!.click(), reset: () => { if (confirm('Reset all progress and settings? This cannot be undone.')) {
         progress = fresh();
@@ -118,8 +162,21 @@ catch (err) {
 } }; }
 function range(k: keyof Settings, label: string, v: number, min: number, max: number, step: number) { return `<label class="setting"><span>${label}</span><input data-setting="${k}" type="range" min="${min}" max="${max}" step="${step}" value="${v}"></label>`; }
 function toggle(k: keyof Settings, label: string, s: Settings) { return `<label class="setting"><span>${label}</span><input data-setting="${k}" type="checkbox" ${s[k] ? 'checked' : ''}></label>`; }
-if ('serviceWorker' in navigator)
-    addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => { }));
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+    addEventListener('load', async () => {
+        try {
+            const registration = await navigator.serviceWorker.register('./sw.js');
+            const notice = () => toast('UPDATE READY · CLOSE ALL GAME TABS AND REOPEN');
+            if (registration.waiting) notice();
+            registration.addEventListener('updatefound', () => {
+                const worker = registration.installing;
+                worker?.addEventListener('statechange', () => {
+                    if (worker.state === 'installed' && navigator.serviceWorker.controller) notice();
+                });
+            });
+        } catch { toast('OFFLINE CACHE UNAVAILABLE'); }
+    });
+}
 audio.settings = progress.settings;
 document.addEventListener('pointerdown', () => audio.unlock(), { passive: true });
 document.addEventListener('keydown', () => audio.unlock());

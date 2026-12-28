@@ -1,3 +1,12 @@
+# Ascension playtest limitations
+
+- The city uses stylized SVG animation. Population is aggregate. Pedestrians and traffic are decorative. Sorties reuse existing stages. Blueprint equipment and charged lab effects precede the full Arsenal and Evolution systems.
+- Surge is an interim manual Overcharge extension. Ship-specific ultimates await Phase 4. Aim previews do not project gravity or moving enemies. The game retains the existing automatic stale-rally assist.
+- No real-device verification, long-session memory profile, new campaign balance or complete accessibility pass. Software rendering is slow. Physical touch cancellation, simultaneous gestures and all power combinations need more coverage.
+- Save schema 2 adds a validated revision-1 city block. Valid old saves retain their ledger, unlocks and settings. Existing backup fallback remains. No new recovery UI for two unreadable copies. Export before switching hosts. Standalone file storage may be isolated.
+- First-install offline tested in Chromium. Existing PWA migration, update notice, iOS installation, Cloudflare and itch.io remain unverified. Old unscoped caches are left intact to avoid deleting another site's data.
+- See DEVELOPMENT_ROADMAP.md for unfinished work. Historical notes follow.
+
 # Known limitations — 0.3.0
 
 - **Balance is tuned by simulation, not by people.** A paddle bot that never dodges and takes the first upgrade offered clears stages 1–9 and usually falls at the second or third boss. Human pacing, boss difficulty and the power-capsule drop rate need real playtesting.

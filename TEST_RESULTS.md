@@ -1,3 +1,19 @@
+# Rebirth 0.5.0 release verification
+
+100 Vitest tests passed across six files. Production build passed. The 1.21 MB Phaser chunk warning remains. Chromium touch emulation passed qa/browser.cjs at all seven viewports below, including a city purchase, offline reload, battle launch, pause, resume and offline Continue. qa/haven.cjs passed at 375×667 using a disposable high-progress save. It checks all district widths, paint, enhancement, cancellation, fitting, trade, persistence and a stage-five launch. Run it with the same setup as qa/browser.cjs. See qa/screens/haven.jpg. No physical device or hardware FPS tests.
+
+# Ascension automated verification — 2026-12-28
+
+Baseline fed4818 passed 61 actual Vitest tests and npm run build. Impact passed 68. Rebirth preview passed 92 across six files, plus npm run build (tsc, Vite, offline manifest). Vite warns about the 1.21 MB Phaser chunk (332 KB gzip). Five-core simulations activate every capsule on all 20 stages for up to 120 simulated seconds each or until termination. They check finite state, count, scoring and duplicate completion, not that every stage is winnable.
+
+Playwright with software-rendered Chromium on /corebreaker/ passed city upgrade, first offline reload, saved hospital, Quick Defense, Guardian, Fire, launch, pause, resume, offline Continue and browser error checks. The same page resized to 375×667, 390×844, 393×852, 430×932, 768×1024, 1280×800 and 1920×1080. Canvas and launch button bounds passed. Inspected captures of home, city, operation, ship, element, aiming, rally and pause. See qa/screens/rebirth.jpg. Local standalone HTML launched Quick Defense. ZIP integrity and root index verified.
+
+Short requestAnimationFrame samples at 390×844 with software graphics measured ~7.7 fps baseline and ~6.8 Impact, ~7.8 standalone preview. Too noisy to infer a performance improvement. Neither 30 nor 60 fps verified. No physical iPhone, Android, controller, speaker or Steam Deck checks.
+
+Reproduce with npm ci, npm test and npm run build. Serve dist at /corebreaker/ on localhost and set URL to its full address. Run node qa/browser.cjs with Playwright installed externally and optional CHROME executable path. To create the portable review file run node tools/preview.mjs preview.html with esbuild available. The ZIP uses dist contents only.
+
+---
+
 # Verification — Overcharge 0.3.0
 
 ## Automated

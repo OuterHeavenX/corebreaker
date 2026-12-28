@@ -1,6 +1,6 @@
 import type { Element, EnemyType, PowerId, ShipDef, StageDef, UpgradeDef } from './types';
-export const VERSION = '0.4.0';
-export const VERSION_NAME = 'IMPACT';
+export const VERSION = '0.5.0';
+export const VERSION_NAME = 'REBIRTH';
 export const SHIPS: ShipDef[] = [
     { id: 'guardian', name: 'GUARDIAN', width: 94, speed: 360, ability: 'Aegis Field', description: 'Balanced. Catches one lost core for 6s.', unlockRank: 1 },
     { id: 'striker', name: 'STRIKER', width: 72, speed: 400, ability: 'Overdrive', description: 'Narrow and fast. 8s boosted damage and armor piercing.', unlockRank: 3 },
