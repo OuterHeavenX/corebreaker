@@ -1,3 +1,4 @@
+import {chapters} from "./frontiers";
 import {titans} from './titans';
 import type Phaser from 'phaser';
 import { POWERS, POWER_IDS } from './data';
@@ -311,8 +312,8 @@ function radial(c: Ctx, cx: number, cy: number, r: number, stops: [number, strin
 
 const rand = (seed: number) => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 
-export function buildTextures(scene: Phaser.Scene, o: { titan:number; paint?:number; ship: ShipId; width: number; region: number; W: number; H: number; restored: boolean }) {
-    const hue = REGION_HUES[o.region], next = rand(1337 + o.region * 97);
+export function buildTextures(scene: Phaser.Scene, o: { chapter:number; titan:number; paint?:number; ship: ShipId; width: number; region: number; W: number; H: number; restored: boolean }) {
+    const hue = o.chapter<0?REGION_HUES[o.region]:chapters[o.chapter][1], next = rand(1337 + o.region * 97);
     // --- light primitives
     make(scene, 'orb', 64, 64, c => radial(c, 32, 32, 32, [[0, 'rgba(255,255,255,1)'], [.22, 'rgba(255,255,255,.62)'], [.55, 'rgba(255,255,255,.16)'], [1, 'rgba(255,255,255,0)']]), 1);
     make(scene, 'hot', 24, 24, c => radial(c, 12, 12, 12, [[0, '#ffffff'], [.55, '#ffffff'], [.8, 'rgba(255,255,255,.55)'], [1, 'rgba(255,255,255,0)']]));
@@ -407,7 +408,7 @@ export function buildTextures(scene: Phaser.Scene, o: { titan:number; paint?:num
         // city skyline, two depth layers with lit windows
         c.save();
         c.translate(0, h - 150);
-        skyline(c, w, 150);
+        if(o.chapter<=0)skyline(c,w,150);else horizon(c,o.chapter,hue,next);
         c.restore();
         // vignette baked in, so the whole backdrop is a single full-screen quad
         c.save();
@@ -472,4 +473,45 @@ function forgePart(c:Ctx,w:number,kind:HullKind,id:number){
  }
  radial(c,0,0,10,[[0,'#fff'],[.45,css(light)],[1,css(light,0)]]);
  if(!reactor&&!gun){c.fillStyle='#fff';c.fillRect(-6,-1,12,2)}
+}
+
+function horizon(c:Ctx,id:number,hue:number,next:()=>number){
+ const stroke=(color:string,width=1)=>{c.lineWidth=width;c.strokeStyle=color;c.stroke()}
+ const dark='#061122'
+ c.fillStyle=dark
+ if(id===3||id===6){
+ const orbit=id===3
+ c.translate(210,orbit?260:-168)
+ const r=orbit?350:76
+ radial(c,0,0,r+52,[[0,'#010410'],[.83,css(hue,.24)],[1,css(hue,0)]])
+ c.beginPath();c.arc(0,0,r,0,7);c.fillStyle=orbit?'#122b47':'#04030c';c.fill();stroke(css(hue,.48),3)
+ for(let i=0;i<13;i++){c.beginPath();c.ellipse(0,0,r+next()*60,orbit?r-20-next()*100:18+next()*9,orbit?0:-.3,0,7);stroke(css(hue,.13),2)}
+ return
+ }
+ if(id===5){
+ for(let j=0;j<6;j++)for(let k=0;k<11;k++){
+ const x=k*45+(j%2)*22,y=160-j*39
+ c.beginPath()
+ for(let a=0;a<6;a++)c.lineTo(x+25*Math.sin(a*Math.PI/3),y+25*Math.cos(a*Math.PI/3))
+ c.closePath();c.fillStyle=css(hue,.03+next()*.07);c.fill();stroke(css(hue,.19),2)
+ radial(c,x,y,14,[[0,css(hue,next()*.36)],[1,css(hue,0)]])
+ }
+ return
+ }
+ for(let layer=0;layer<2;layer++){
+ for(let x=-25;x<450;x+=24+next()*25){
+ const y=layer*70-next()*105
+ c.fillStyle=layer?dark:css(mix(hue,0x01050b,.78))
+ if(id===1){
+ c.fillRect(x,y,20,270);c.fillRect(x-4,y,28,6)
+ c.fillStyle=css(hue,.6);c.fillRect(x,y+12,20,3)
+ for(let k=1;k<5;k++)radial(c,x+k*5,y-k*21,12+k*6,[[0,css(hue,.06)],[1,css(hue,0)]])
+ }else{
+ const span=id===4?110:id===7?28:46
+ c.beginPath();c.moveTo(x-span,170);c.lineTo(x,y);c.lineTo(x+span,170);c.closePath();c.fill()
+ c.beginPath();c.moveTo(x,y+4);c.lineTo(x+span*.1,y+32);c.lineTo(x+span*.05,y+54);c.lineTo(x+span*.4,139);stroke(css(hue,id===4?.55:.26),id===2?9:2)
+ if(id===7){c.fillStyle=css(hue,.47);c.fillRect(x-1,y-26,2,110);c.fillRect(x-14,y+79,28,3)}
+ }
+ }
+ }
 }

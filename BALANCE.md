@@ -23,3 +23,9 @@ Phantom, Titan and Engineer unlock at pilot ranks 7, 9 and 11. Each three credit
 Each hunt lends Reactive Plating III, Capacitor Paddle I and Core Compression II (IV for stage-20 contracts). Normal campaign loadouts stay unchanged. Hunts have no stage-based participation XP. Claiming a victory grants standard boss loot with one additional attribute. The miniboss is a faster route to boss rewards and needs economy feedback.
 
 Boss locks protect the reactor from secondary effects. Final phase begins at 45% remaining reactor health. At most 33 hostile shots can be live. Escort waves check occupied lanes and retire dead escorts. The Warden and Choir apply pull only above y=410, leaving final returns under manual control.
+
+## Frontiers
+
+- One star for clearing, one for at least 60 shield before repairs, one for combo ×8. Best total persists. Each newly earned star pays 2 alloy. First resource and secret clears add 10 and 15 alloy respectively. Rescue operations add five people once. Deposit new survivors each clear and only the outstanding difference at results.
+- First clears pay 25 + twice mission number in service XP. Repeat clears pay 8 base XP and 1 base alloy. The same claimed-stage guard covers stars, mastery, salvage and settlement.
+- Cold starts in chapters 2–8 receive damage and shield ranks capped at 4 and 3, plus charge I. Citadel Prime receives an extra rank of damage on a cold start following a seeded simulation loss. Continuous runs carry their own drafts. The old circuit still determines Endless scaling.

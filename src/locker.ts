@@ -1,3 +1,4 @@
+import {encounter} from './frontiers';
 import {signature} from './titans';
 import {
   attributes,
@@ -88,7 +89,7 @@ export function reveal(p: Progress, g: Gear, ship: number) {
   const t = catalog[g.model],
     old = p.arsenal.items.find((x) => x.id === p.arsenal.mounts[ship][t.slot]);
   return `<div class="drop grade${t.grade}" style="--metal:${tint[t.grade]}">
-    <small>SALVAGE · +${p.run!.stage % 5 === 0 ? 6 : 2} SHARDS</small>
+    <small>SALVAGE · +${encounter(p.run!)>=0 ? 6 : 2} SHARDS</small>
     <details><summary>${art(g)}<span>${grades[t.grade]} · LV ${g.level}<b>${g.seal===undefined?'':signature(g.seal)+' · '}${t.name}</b>${slots[t.slot]}</span><small>INFO ＋</small></summary>
     ${desc(g)}<em>${t.story}</em>${comparison(p, ship, g)}
     <p>${old ? 'Replaces ' + catalog[old.model].name + ' · Old gear stays in inventory' : 'Empty mount'}</p></details>

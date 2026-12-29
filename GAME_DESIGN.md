@@ -29,3 +29,9 @@ New Run → Titan Hunt opens standalone fights with temporary upgrades. Launch s
 Siege Carrier sends fighters that partially shield its exposed reactor. Hit the bright coolant drums on Furnace Engine. Coil Serpent uses a traveling wave with breakaway interceptors. Citadel Prime opens its wings and brings in shields. Leviathan sweeps the arena with a broad fan. Hollow Swarm hatches pods. Warden bends core paths above midfield. The Ascendant alternates fan widths. Picket Lance has one lock, Red Tribunal has twin-shot guns, and defeating both Red Tribunal and The Ascendant reveals Null Choir.
 
 Each boss has a signature seal. A victory adds its stat to the regular item roll in the same reward transaction. Saved hunts restart at the beginning of the fight. They never advance campaign progress.
+
+## Frontiers
+
+Follow the lit paths in New Run → Campaign. At the first fork choose an evacuation or a resource shipment. At the second choose an evacuation or an elite. Mission eight reveals a side cache and a path directly to the Titan. Each chapter has a depot after mission five and a refit after its boss except for the finale. The map preserves a run through its allowed exits. Entering from New Run lets the player redeploy to any unlocked mission with fresh upgrades.
+
+Mira guides the player from Haven through the ice-bound ark and the orbital archive. The last four chapters turn a rescue signal into a way home. Radio panels can be skipped. Break the locks on The Ascendant and finish its reactor to see the ending and unlock Endless.

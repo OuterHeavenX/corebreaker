@@ -17,7 +17,7 @@ export function services(p:Progress,site:number,slot:number){
         'Level 2 unlocks Striker. Level 4 unlocks Magnetar. Pilot unlocks still apply.',
         'Single-stage sorties earn 3 bonus alloy. No campaign advancement.',
         'Construction discount '+4*level+'%. Buy scrap for the next non-daily run.',
-        'Campaign high point · '+p.campaignBest+'/20 · Boss victories since Rebirth · '+(c.victories??0)
+        'Missions · '+(p.atlas?.stars.filter(Boolean).length??0)+'/80 · Boss victories since Rebirth · '+(c.victories??0)
     ];
     if(!level)return '<p>Restore this district to activate its services.</p>';
     let html='<p>'+notes[site]+'</p>';

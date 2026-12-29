@@ -1,4 +1,4 @@
-import {bossIndex} from './titans';
+import {encounter} from './frontiers';
 import { ships } from './city';
 import { RNG } from './sim';
 import type { Progress, ShipId } from './types';
@@ -197,7 +197,7 @@ export function make(a: Arsenal, model: number, ilvl: number, rng: RNG) {
 export function salvage(p: Progress) {
   const a = p.arsenal,
     r = p.run!,
-    boss = r.stage % 5 === 0;
+    boss = encounter(r)>=0;
   const rng = new RNG(r.seed ^ Math.imul(r.stage, 0x9e3779b9) ^ Math.imul(a.next, 7919));
   const roll = rng.next();
   let grade = roll < 0.008 ? 5 : roll < 0.055 ? 4 : roll < 0.18 ? 3 : roll < 0.41 ? 2 : roll < 0.7 ? 1 : 0;
@@ -211,7 +211,7 @@ export function salvage(p: Progress) {
     r.stage + Math.floor(level(p.xp) / 3),
     rng,
   );
-  if(boss)prize.seal=bossIndex(r.stage,r.titan);
+  if(boss)prize.seal=encounter(r);
   return prize;
 }
 export function craft(p: Progress, slot: number, seed: number) {
