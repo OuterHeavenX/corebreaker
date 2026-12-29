@@ -13,7 +13,7 @@ class Soundtrack {
     settings?: Settings;
     mode: 'menu' | 'battle' | 'boss' | 'silent' = 'menu';
     region = 0;
-    titan=0; phase=1;
+    chapter=-1;titan=0; phase=1;
     /** 0..1, driven by the live combo: adds hats and a doubled arpeggio to the battle score. */
     intensity = 0;
     private noiseBuffer?: AudioBuffer;
@@ -90,7 +90,7 @@ class Soundtrack {
     private tick() { if (!this.ctx || this.ctx.state !== 'running' || !this.music || document.hidden || this.mode === 'silent')
         return; this.apply(); const s = this.step++, boss = this.mode === 'boss', menu = this.mode === 'menu', roots = [130.81, 103.83, 155.56, 116.54], root = roots[(Math.floor(s / 32) + this.region) % 4]; if (s % 8 === 0)
         this.tone(root / 2, 1.1, .35, this.music, 'triangle'); if (s % (menu ? 4 : boss&&this.phase===3?1:2) === 0) {
-        const scale = boss?motifs[this.titan]:[0, 7, 12, 15, 19, 12, 7, 3];
+        const scale = boss?motifs[this.titan]:!menu&&this.chapter>=0?themes[this.chapter]:[0, 7, 12, 15, 19, 12, 7, 3];
         const semitones=scale[(s+(boss?this.phase-1:0)) % 8]+(boss?this.titan%5-3:0);
         this.tone(root * 2 ** (semitones / 12), menu ? .55 : .24, .12, this.music, 'sine');
     } ; if (!menu && s % 4 === 0)
@@ -105,3 +105,8 @@ class Soundtrack {
     suspend() { void this.ctx?.suspend().catch(() => { }); }
 }
 export const audio = new Soundtrack();
+
+const themes=[
+ [0,2,7,9,14,12,11,7],[0,1,3,7,6,3,10,1],[12,7,16,14,9,7,4,2],[0,5,12,19,17,12,14,7],
+ [0,3,6,7,10,6,3,1],[0,7,2,10,12,15,8,3],[12,6,5,1,7,13,11,6],[0,4,7,12,19,14,16,11]
+]

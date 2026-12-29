@@ -1,3 +1,4 @@
+import {encounter} from './frontiers';
 import type { Progress } from './types';
 
 export const districts = [
@@ -43,8 +44,8 @@ export function awardStage(p:Progress) {
     const key=r.mode+':'+r.stage;
     if(r.claimed.includes(key)) return false;
     r.claimed.push(key);
-    const boss=r.stage%5===0;
-    p.city.funds += (boss ? 12 : 5) + (r.operation ? 3 : 0);
+    const boss=encounter(r)>=0;
+    p.city.funds += (r.frontier&&p.atlas?.stars[r.stage-1]?1:boss ? 12 : 5) + (r.operation ? 3 : 0);
     if(boss)p.city.victories=(p.city.victories??0)+1;
     if(r.mode!=='daily'){
         r.scrap+=2*p.city.levels[0]+Math.floor(Math.min(p.rescues,25+25*p.city.levels[0])/15);

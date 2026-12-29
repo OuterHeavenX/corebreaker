@@ -48,6 +48,7 @@ export interface Settings {
     crisp?: boolean;
 }
 export interface Progress {
+    atlas?:{legacy:number;stars:number[]};
     flights?:number[];
     finishes?:number[];
     discoveries?:number[];
@@ -67,6 +68,7 @@ export interface Progress {
     run?: RunState;
 }
 export interface RunState {
+    frontier?:boolean;rating?:number;banked?:number;
     mode: 'campaign' | 'quick' | 'endless' | 'daily';
     stage: number;
     shield: number;
@@ -80,7 +82,7 @@ export interface RunState {
     titan?: number;
     gearShield?: number;
     evolved?:number[];
-    phase?: 'evolve' | 'battle' | 'upgrade' | 'shop';
+    phase?: 'evolve' | 'battle' | 'upgrade' | 'shop' | 'route';
     offers?: string[];
     shopBought?: boolean;
     shopRerolls?: number;

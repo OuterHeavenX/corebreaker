@@ -1,4 +1,6 @@
-import {bossIndex,titans} from './titans';
+import {fronts,sector,encounter,threat,chapters,rating} from './frontiers';
+import {Sector,instructions} from './sector';
+import {titans} from './titans';
 import {TitanBattle} from './titanBattle';
 import {Flight} from './flight';
 import {mastery,paint,hulls} from './evolution';
@@ -216,11 +218,13 @@ export class BattleScene extends Phaser.Scene {
 
     constructor() { super('battle'); }
 
+    zone!:Sector;
     init(h: Host) {
+        this.zone=new Sector(this,h.run.frontier?sector(h.run.stage):-1);
         this.host = h;
         this.flight=new Flight(this);
         this.veteran=h.run.mode==='daily'?0:mastery(h.progress,h.run.ship);
-        this.stage = STAGES[(h.run.stage - 1) % 20];
+        this.stage = h.run.frontier?fronts[h.run.stage-1]:STAGES[(h.run.stage - 1) % 20];
         if(h.run.titan!==undefined){
             const name=titans[h.run.titan][0];
             this.stage={...this.stage,name,boss:name};
@@ -257,10 +261,10 @@ export class BattleScene extends Phaser.Scene {
     get baseSpeed() { return (this.opts.assistSpeed ? 285 : 350)*(1+this.bonus(21)); }
 
     create() {
-        const s = this.opts, stage = this.host.run.stage, region = stageRegion(stage), loop = stageLoop(stage), tone = REGION_GLOW[region];
+        const s = this.opts, stage = this.host.run.stage, region = stageRegion(threat(this.host.run)), loop = stageLoop(threat(this.host.run)), tone = this.zone.id<0?REGION_GLOW[region]:chapters[this.zone.id][1];
         audio.settings = s;
         audio.mode = this.stage.boss ? 'boss' : 'battle';
-        audio.region = region;
+        audio.chapter=this.zone.id;audio.region=region;
         audio.intensity = 0;
         const cam = this.cameras.main;
         cam.setBackgroundColor(REGION_BG[region]);
@@ -269,7 +273,7 @@ export class BattleScene extends Phaser.Scene {
         const ship = SHIPS.find(x => x.id === this.host.run.ship)!;
         this.baseWidth = Math.min(160, ship.width * (1 + this.bonus(13) + .03*this.rig(1) + .12 * this.u('wide')) * (s.assistWidth ? 1.2 : 1));
         if ((this.textures as any)?.createCanvas)
-            buildTextures(this, { titan:bossIndex(stage,this.host.run.titan),ship: ship.id, paint: paint(this.host.progress,ship.id), width: this.baseWidth, region, W, H, restored: this.host.progress.rescues > 5 });
+            buildTextures(this, { chapter:this.zone.id,titan:encounter(this.host.run),ship: ship.id, paint: paint(this.host.progress,ship.id), width: this.baseWidth, region, W, H, restored: this.host.progress.rescues > 5 });
         // Backdrop: nebula, three parallax star layers, city skyline
         this.add.image(W / 2, H / 2, 'bg').setDisplaySize(W, H).setDepth(0);
         this.stars = Array.from({ length: 70 }, (_, i) => ({ x: (i * 197 + 31) % W, y: TOP + (i * 131) % (H - TOP - 60), layer: i % 7 === 0 ? 2 : i % 3 === 0 ? 1 : 0, tint: i % 5 === 0 ? tone : 0xffffff }));
@@ -308,6 +312,7 @@ export class BattleScene extends Phaser.Scene {
         // Targets: the authored formation sits under two extra rows, packed into a wall
         if (this.stage.boss)
             this.buildBoss();
+        else if(this.zone.arena)this.zone.assemble(this.stage.layout);
         else {
             const cols = Math.max(...this.stage.layout.map(r => r.length));
             const wall = [...Array(EXTRA_ROWS).fill('s'.repeat(cols)), ...this.stage.layout];
@@ -319,9 +324,9 @@ export class BattleScene extends Phaser.Scene {
         }
         if (this.mod === 'portal')
             this.portals = [{ x: 52, y: 450 }, { x: 368, y: 330 }];
-        if (this.mod === 'gravity')
+        if (this.mod === 'gravity'||(this.zone.id===6&&this.zone.arena))
             this.well = { x: 210, y: 430 };
-        this.lanesOn = this.mod === 'plasma' || !!this.boss?.lanes;
+        this.lanesOn = this.zone.arena&&this.zone.id===4?false:this.mod === 'plasma' || !!this.boss?.lanes;
         this.keys = this.input.keyboard!.addKeys('A,D,LEFT,RIGHT');
         this.input.keyboard!.on('keydown-SPACE', () => this.launch());
         this.input.keyboard!.on('keydown-E', () => this.ability());
@@ -361,7 +366,8 @@ export class BattleScene extends Phaser.Scene {
             this.banner('WARNING', (this.stage.boss ?? '').toUpperCase() + ' INBOUND', 0xff5c6c, 1300);
         else
             this.banner(`STAGE ${stage}`, this.stage.name.toUpperCase(), tone, 1000);
-        if (this.stage.tutorial && !this.stage.boss && !loop)
+        if(this.zone.arena)this.host.toast(stage===1?"Drag to aim · Launch · Reflect the core":instructions[this.zone.id]);
+        else if (this.stage.tutorial && !this.stage.boss && !loop)
             this.host.toast(this.stage.tutorial);
         else if (MOD_TOAST[this.mod])
             this.host.toast(MOD_TOAST[this.mod]);
@@ -417,8 +423,11 @@ export class BattleScene extends Phaser.Scene {
         this.balls = this.balls.filter(x => x !== b);
     }
 
+    spawnUnit(code:string,x:number,y:number){
+        return this.spawnEnemy(SYMBOL_TO_ENEMY[code],x,y);
+    }
     spawnEnemy(type: EnemyType, x: number, y: number, hp?: number, role?: Enemy['role'], required = true) {
-        const max = hp ?? enemyHp(type, this.host.run.stage);
+        const max = hp ?? enemyHp(type, threat(this.host.run));
         const w = role === 'core' ? 108 : role === 'plate' ? 68 : 48, h = role ? 30 : 25, row = Math.max(0, Math.round((y - 119) / ROW_H));
         const rainbow = type === 'scout' && !role, color = rainbow ? ROW_COLORS[row % ROW_COLORS.length] : COLORS[role ?? type];
         const view = this.add.image(x, y, rainbow ? `e-scout-${row % ROW_COLORS.length}` : `e-${role ?? type}`).setScale(1 / TS).setDepth(5);
@@ -439,13 +448,13 @@ export class BattleScene extends Phaser.Scene {
     }
 
     buildBoss() {
-        const id=bossIndex(this.host.run.stage,this.host.run.titan);
+        const id=encounter(this.host.run);
         const [name,alert,,,,hp]=titans[id];
         const director=this.titan=new TitanBattle(this,id);
         audio.titan=id;audio.phase=1;
         this.nextEscort=4;
         const cfg=this.boss=BOSSES[name]??{hp,parts:id===8?.55:1.25,plates:id===8?1:[7,9,10].includes(id)?3:2,aimed:id!==5,lanes:[7,9].includes(id),sway:true,alert};
-        const loop = 1 + .6 * stageLoop(this.host.run.stage), part = (n: number) => Math.round(n * cfg.parts * loop);
+        const loop = 1 + .6 * stageLoop(threat(this.host.run)), part = (n: number) => Math.round(n * cfg.parts * loop);
         this.hull=this.add.graphics().setDepth(2);
         for(const x of [75,345])director.parts.push(this.spawnEnemy('gunship',x,154,part(8),'gun'));
         for (const x of cfg.plates===1?[210]:cfg.plates === 3 ? [140, 210, 280] : [164, 256])
@@ -671,6 +680,7 @@ export class BattleScene extends Phaser.Scene {
         }
         let damage = out.damage * (1 + .04*this.rig(0)) * (this.host.run.elements.length ? 1 + .02 * this.district(2) : 1);
         this.impacts++;
+        damage*=this.zone.impact(e);
         damage*=1+this.bonus(0)+(b.perfect?this.bonus(10):0)+(b.precision?this.bonus(12):0)
             +(b.charged?this.bonus(31):0)+(e.role?this.bonus(29):0)
             +(this.balls.length>1?this.bonus(30):0)+(this.host.run.elements.length?this.bonus(2):0);
@@ -895,7 +905,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     trajectory(e:Enemy){
-        const stage=this.host.run.stage;
+        const stage=threat(this.host.run);
         const vy=125*(this.opts.assistBullets?.7:1)*(1+.06*stageRegion(stage)+.15*stageLoop(stage));
         const aim=this.boss?.aimed&&e.role?Phaser.Math.Clamp((this.paddle.x-e.x)*vy/(PY-e.y),-85,85):0;
         return {aim,vy};
@@ -909,6 +919,7 @@ export class BattleScene extends Phaser.Scene {
         this.flashAt(e.x, e.y + e.h / 2, 0xffb37a, 16);
         for (let i = 0; i < count; i++) {
             const view = this.add.image(e.x, e.y, 'bolt').setScale(1 / TS).setDepth(13);
+            if(this.zone.arena&&[2,5].includes(this.zone.id))view.setTint(this.zone.id===2?0x97ddff:0xaaff52);
             this.bullets.push({ x: e.x, y: e.y + 16, vx: aim + (i - (count - 1) / 2) * 45, vy, view });
         }
     }
@@ -991,7 +1002,7 @@ export class BattleScene extends Phaser.Scene {
         this.clock += dt;
         if (this.done)
             return;
-        const speed = SHIPS.find(s => s.id === this.host.run.ship)!.speed * (1 + this.bonus(22) + .1 * this.u('speed') + .02 * this.district(6));
+        const speed = (this.zone.frost>this.clock?.8:1)*SHIPS.find(s => s.id === this.host.run.ship)!.speed * (1 + this.bonus(22) + .1 * this.u('speed') + .02 * this.district(6));
         let axis = (this.keys.D.isDown || this.keys.RIGHT.isDown ? 1 : 0) - (this.keys.A.isDown || this.keys.LEFT.isDown ? 1 : 0);
         const pad = this.input.gamepad?.getPad(0);
         if (pad) {
@@ -1133,8 +1144,11 @@ export class BattleScene extends Phaser.Scene {
                     this.phaseBlock = false;
                     this.host.toast('PHASE JACKET BLOCKED HIT');
                 }
-                else
-                    this.damage(6 - this.district(5), 'PADDLE HIT');
+                else {
+                    if(this.zone.arena&&this.zone.id===2)this.zone.frost=this.clock+1.2;
+                    const acid=this.zone.arena&&this.zone.id===5;
+                    this.damage((acid?8:6) - this.district(5), acid?'ACID':this.zone.frost>this.clock?'ICED':'PADDLE HIT');
+                }
                 b.y = 800;
             }
             else if (b.y > PY - 20 && b.y < PY + 20 && Math.abs(b.x - this.paddle.x) < half + 35 && this.u('slowmo') && this.clock > this.slowReady) {
@@ -1150,6 +1164,7 @@ export class BattleScene extends Phaser.Scene {
             return;
         const cleared = this.stage.boss ? this.bossDefeated : !this.enemies.some(e => e.alive && e.required);
         if (cleared && !this.collectUntil) {
+            if(this.zone.nextWave())return;
             this.collectStart = this.clock;
             this.collectUntil = this.clock + (this.stage.boss ? 3 : 4);
             this.bullets.forEach(b => b.view.destroy());
@@ -1170,6 +1185,7 @@ export class BattleScene extends Phaser.Scene {
         if (this.collectUntil && (this.clock >= this.collectUntil || (!this.drops.length && this.clock - this.collectStart > 1.3))) {
             this.done = true;
             this.addScore(Math.round(this.shield) * 3, false);
+            if(this.host.run.frontier)this.host.run.rating=rating(this.shield,this.bestCombo);
             this.shield = Math.min(maxShield(this.host.run), this.shield + Math.round(this.kit.mods[6]) + 10 + 2 * this.district(1)); // field repairs between sectors
             this.sync();
             this.host.onStageClear();
@@ -1203,7 +1219,8 @@ export class BattleScene extends Phaser.Scene {
             this.nextLane = this.clock + .3; // never force a choice between the lane and an incoming core
         if (this.lanesOn && this.clock >= this.nextLane) {
             this.lanes.push({ x: Phaser.Math.Clamp(this.paddle.x, 34, W - 34), at: this.clock, hit: false });
-            this.nextLane = this.clock + (this.stage.boss ? 8 : 6.5) / (1 + .15 * stageLoop(this.host.run.stage));
+            if(this.zone.id===4&&this.zone.arena)this.lanesOn=false;
+            this.nextLane = this.clock + (this.stage.boss ? 8 : 6.5) / (1 + .15 * stageLoop(threat(this.host.run)));
         }
         for (const lane of [...this.lanes]) {
             const t = this.clock - lane.at;
@@ -1376,8 +1393,8 @@ export class BattleScene extends Phaser.Scene {
     }
 
     enemyStep(dt: number) {
-        const loop = stageLoop(this.host.run.stage);
-        this.titan?.step(dt);
+        const loop = stageLoop(threat(this.host.run));
+        this.zone.step(dt);this.titan?.step(dt);
         for (const e of this.enemies) {
             if (!e.alive || e.solid)
                 continue;
@@ -1389,6 +1406,7 @@ export class BattleScene extends Phaser.Scene {
                 else if (this.mod === 'moving' && !e.role)
                     e.x = e.baseX + Math.sin(this.clock * .9) * (e.row % 2 ? -20 : 20);
             }
+            if(!frozen)this.zone.move(e);
             if (e.burn > this.clock)
                 this.applyDamage(e, e.burnPower * dt, false);
             if (!e.alive)
@@ -1645,7 +1663,7 @@ export class BattleScene extends Phaser.Scene {
             glow.fillStyle(0xffffff, .8);
             glow.fillCircle(this.well.x, this.well.y, 4);
         }
-        this.titan?.draw();
+        this.zone.draw();this.titan?.draw();
         // Blaster bolts
         for (const bolt of this.bolts) {
             glow.fillStyle(0xff5c9d, .35);

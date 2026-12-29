@@ -1,3 +1,4 @@
+import {fronts,entryKit} from './frontiers';
 import {titans,huntKit} from './titans';
 import { vi, describe, it, expect } from 'vitest';
 vi.mock('phaser', () => ({ default: { Scene: class {
@@ -7,7 +8,7 @@ import { fresh, newRun } from './save';
 import { comboMultiplier, enemyHp } from './data';
 function visual(x = 0, y = 0, w = 1, h = 1) { const o: any = { x, y, width: w, height: h, active: true, fillColor: 0xffffff }; for (const k of ['setStrokeStyle', 'setDepth', 'setOrigin', 'setPosition', 'setFillStyle', 'setAlpha', 'setVisible', 'setText', 'setName', 'clear', 'lineStyle', 'lineBetween', 'fillStyle', 'fillRect', 'beginPath', 'moveTo', 'lineTo', 'strokePath', 'setRounded', 'setBlendMode', 'setScale', 'setSize', 'fillCircle', 'strokeCircle', 'fillTriangle', 'fillPoints', 'strokePoints', 'setResolution', 'setStroke', 'setFontStyle', 'setColor', 'setTexture', 'setTint', 'clearTint', 'setTintFill', 'setDisplaySize', 'setRotation', 'strokeRect', 'strokeRoundedRect', 'arc'])
     o[k] = () => o; o.destroy = () => { o.active = false; }; return o; }
-function battle(stage = 1,titan?:number) { vi.stubGlobal('document', { hidden: false, addEventListener: () => { }, removeEventListener: () => { }, querySelector: () => null }); const s = new BattleScene(), progress = fresh(), run = newRun('campaign', 'guardian', 42); run.stage = stage; if(titan!==undefined)Object.assign(run,{mode:'quick',operation:true,titan}); const clear = vi.fn(), over = vi.fn(); s.init({ progress, run, onHud: () => { }, onStageClear: clear, onGameOver: over, onPause: () => { }, toast: () => { } }); Object.assign(s, { cameras: { main: { setBackgroundColor: () => { }, shake: () => { }, setZoom: () => { }, centerOn: () => { } } }, add: { rectangle: visual, circle: visual, text: visual, triangle: visual, graphics: visual, image: visual }, tweens: { add: () => { }, killTweensOf: () => { } }, input: { keyboard: { addKeys: () => ({ A: {}, D: {}, LEFT: {}, RIGHT: {} }), on: () => { } }, on: () => { } }, events: { once: () => { }, on: () => { } } }); s.create(); return { s, run, clear, over }; }
+function battle(stage = 1,titan?:number,frontier=false) { vi.stubGlobal('document', { hidden: false, addEventListener: () => { }, removeEventListener: () => { }, querySelector: () => null }); const s = new BattleScene(), progress = fresh(), run = newRun('campaign', 'guardian', 42); run.stage = stage; if(frontier)Object.assign(run,{frontier,elements:["fire"],upgrades:entryKit(stage),shield:100+10*(entryKit(stage).shield??0)}); if(titan!==undefined)Object.assign(run,{mode:'quick',operation:true,titan}); const clear = vi.fn(), over = vi.fn(); s.init({ progress, run, onHud: () => { }, onStageClear: clear, onGameOver: over, onPause: () => { }, toast: () => { } }); Object.assign(s, { cameras: { main: { setBackgroundColor: () => { }, shake: () => { }, setZoom: () => { }, centerOn: () => { } } }, add: { rectangle: visual, circle: visual, text: visual, triangle: visual, graphics: visual, image: visual }, tweens: { add: () => { }, killTweensOf: () => { } }, input: { keyboard: { addKeys: () => ({ A: {}, D: {}, LEFT: {}, RIGHT: {} }), on: () => { } }, on: () => { } }, events: { once: () => { }, on: () => { } } }); s.create(); return { s, run, clear, over }; }
 describe('live battle rules with rendering stubbed', () => {
     it('losing an auxiliary core does not damage shield; final loss relaunches safely', () => { const { s } = battle(); s.spawnBall(100, 800, 0, 300); s.loseBall(s.balls[1]); expect(s.shield).toBe(100); s.loseBall(s.balls[0]); expect(s.shield).toBe(82); expect(s.held).toBe(true); expect(s.balls).toHaveLength(1); });
     it('expired Aegis does not grant an indefinite catch', () => { const { s } = battle(); s.ability(); s.clock = 7; s.loseBall(s.balls[0]); expect(s.shield).toBe(82); });
@@ -21,18 +22,18 @@ describe('live battle rules with rendering stubbed', () => {
     it('stage completion ignores optional targets and waits for capsule collection', () => { const { s, clear } = battle(); s.enemies.forEach(e => e.alive = false); s.spawnEnemy('scout', 100, 200, 3, undefined, false); s.drop(210, 300, 'rescue'); s.step(1 / 120); expect(clear).not.toHaveBeenCalled(); for (let i = 0; i < 500; i++)
         s.step(1 / 120); expect(clear).toHaveBeenCalledTimes(1); expect(s.rescueCount).toBe(1); });
     it('fast core hits a target instead of tunneling through', () => { const { s } = battle(); s.enemies.forEach(e => e.alive = false); const e = s.spawnEnemy('armored', 210, 250, 10); const b = s.balls[0]; Object.assign(b, { x: 210, y: 400, vx: 0, vy: -3000 }); s.moveBall(b, .1); expect(e.hp).toBeLessThan(10); expect(b.vy).toBeGreaterThan(0); });
-    function pilot(stage:number,titan?:number){
-        const {s,run,clear,over}=battle(stage,titan);
+    function pilot(stage:number,titan?:number,frontier=false){
+        const {s,run,clear,over}=battle(stage,titan,frontier);
         if(titan!==undefined){
             run.elements=['fire'];
             run.upgrades=huntKit(stage);
             s.shield=130;
-        }else{
+        }else if(!frontier){
             run.elements=['fire','lightning'];
             run.upgrades={damage:2,charge:1};
         }
         for (let frame = 0; frame < 120 * 600 && !s.done; frame++) {
-            if (s.held||(titan!==undefined&&s.energy>=100))
+            if (s.held||((frontier||titan!==undefined)&&s.energy>=100))
                 s.launch();
             const b = s.balls[0];
             if (b && b.vy > 0) {
@@ -51,6 +52,7 @@ describe('live battle rules with rendering stubbed', () => {
             s.step(1 / 120);
         } expect(over).not.toHaveBeenCalled(); expect(clear).toHaveBeenCalledTimes(1);
     }
+    fronts.forEach(({id,name})=>it('Frontier '+id+' '+name,()=>pilot(id,undefined,true)));
     for(let stage=1;stage<=5;stage++)it('seeded paddle bot clears stage '+stage,()=>pilot(stage));
     titans.forEach(([name,,,,stage],id)=>it('Guardian can clear '+name+' with loan gear',()=>pilot(stage,id)));
     it('scouts fall in one hit early and targets toughen by region and endless loop', () => { expect(enemyHp('scout', 1)).toBe(1); expect(enemyHp('scout', 6)).toBe(2); expect(enemyHp('armored', 1)).toBe(3); expect(enemyHp('armored', 16)).toBe(6); expect(enemyHp('armored', 21)).toBeGreaterThan(enemyHp('armored', 1)); expect(battle(1).s.enemies[0].max).toBe(1); });
