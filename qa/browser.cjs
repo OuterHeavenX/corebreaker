@@ -18,6 +18,8 @@ const assert = require('node:assert/strict');
         await tap('data-site="1"');
         await tap('data-a=build');
         await p.context().setOffline(true);
+        const icons=await p.evaluate(async()=>{ const manifest=await (await fetch(document.querySelector("link[rel=manifest]").href)).json();return Promise.all([document.querySelector("link[rel=apple-touch-icon]").href,...manifest.icons.map(i=>i.src)].map(async src=>{const img=new Image();img.src=src;await img.decode();return img.naturalWidth})) });
+        assert.deepEqual(icons,[180,192,512,512]);
         await p.reload();
         await tap('data-a=city');
         assert.equal(await p.locator('[data-site="1"]').getAttribute('aria-label'),'Field Hospital level 1');

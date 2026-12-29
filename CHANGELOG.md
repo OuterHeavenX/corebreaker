@@ -1,4 +1,11 @@
 # Changelog
+
+## 0.9.0 — Frontiers
+
+- Eight chapters and 80 missions including the eight main Titans. Animated route selection, optional sectors, merchant depots, rescue rewards and three-star records.
+- Chapter scenery, radio portraits, changing music and new combat hazards. Rescues now reach Haven at each Frontiers clear.
+- Dedicated iPhone Home Screen artwork, Android launcher and maskable variants, plus offline caching.
+- Existing campaigns can finish on the original circuit. Quick, Daily, Endless and Titan Hunt retain their layouts.
 ## 0.8.0 — Titans
 
 - Added Titan Hunt to New Run. Choose a single fight, including the new miniboss and elite, or discover a secret signal.

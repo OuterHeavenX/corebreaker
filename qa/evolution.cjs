@@ -42,6 +42,7 @@ const assert = require('node:assert/strict');
     await p.tap('[data-exit]');
     await p.tap('[data-a=new]');
     await p.tap('[data-mode=campaign]');
+    await p.tap("[data-go]");
     await snap('fleet');
     await p.tap('[data-ship=phantom]');
     await p.tap('[data-element=fire]');
@@ -59,13 +60,14 @@ const assert = require('node:assert/strict');
     await p.tap('[data-a=continue]');
     await snap('synthesis');
     await p.tap('[data-m=evo-8]');
+    await p.tap("[data-go]");
     await p.waitForSelector('canvas');
     await p.waitForTimeout(1000);
     await snap('phantom');
     const s = await read();
     assert.deepEqual(s.discoveries, [8]);
     assert.deepEqual(s.run.evolved, [8]);
-    assert.equal(s.run.stage, 3);
+    assert.equal(s.run.stage, 4); // The rescue and resource routes meet at mission 4.
     assert.deepEqual(errors, []);
     console.log('PASS Phantom and Supernova');
   } finally {

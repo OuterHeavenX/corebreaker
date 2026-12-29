@@ -1,5 +1,11 @@
 # LAST DEFENSE: COREBREAKER
 
+## Frontiers 0.9.0
+
+Choose New Run → Campaign. Select a lit mission on the map, choose your ship, then calibrate the core. Take the rescue or resource branch after the first battle. Use Save & exit between stages and Continue Run on your return. Each chapter ends in a Titan.
+
+On iPhone, open the deployed game in Safari and use Share → Add to Home Screen. The Apple touch icon and Android icons are included offline. The SVG is the master. Developers can regenerate the checked-in PNGs with node tools/icons.cjs when sharp is available.
+
 Original portrait-first paddle defense game built with TypeScript, Phaser 3, and Vite.
 
 ## Titans 0.8.0

@@ -1,5 +1,7 @@
-# Next session — Phase 6, Frontiers
+# Next session — Phase 7, Ascension
 
-Start at merged Titans main. Sync claude/corebreaker-2-ascension. Run npm ci, npm test and npm run build. Read TEST_RESULTS.md and run the Chromium checks.
+Sync claude/corebreaker-2-ascension from merged Frontiers main. Run npm ci, npm test, npm run build and the checks in TEST_RESULTS.md. Verify the installed icon on physical devices if available.
 
-Design eight chapters of ten authored stages with a branching map, side missions, ratings, story, environments and replay rewards. Preserve Titan Hunt as a standalone mode. Keep the persisted titan IDs in src/titans.ts stable. Assign explicit encounter IDs to stages before changing the current five-stage boss cadence. Audit stage modulo logic throughout game, city, salvage, results and saves. Migrate current campaign records, in-progress runs and orbital sorties without changing existing unlocks or duplicating rewards. Keep Daily and Quick Defense independent. Recheck every hunt, targeting, offline resume, old saves and Pages deployment.
+Complete the visual and audio pass, title, accessibility and gamepad navigation. Cover chapter selection, lit nodes, skip, shop, synthesis, Titan Hunt, Arsenal and city controls. Respect reduced motion and safe areas. Preserve run.frontier, the optional atlas, legacy circuit, campaign unlocks, banked rescue counts and explicit encounter IDs. Preserve the relative manifest and Apple icon URLs and precache. Recheck offline reload after publishing.
+
+Phase 8 still covers achievements, New Game Plus, daily improvements, final tuning and release QA.

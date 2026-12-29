@@ -1,3 +1,11 @@
+# Frontiers 0.9.0 verification
+
+- npm test passed 265 checks in nine files. Seeded Guardian paddle simulations cleared each of the 80 missions separately with Fire and the mission entry kit. This tests individual encounters, not one 80-stage run. The first pass lost mission 40, so its standalone damage rank now matches the Titan Hunt loan.
+- Map tests cover all 72 non-boss grids, reachability, exits, old campaign access, no fabricated stars, save validation, all eight seals, reward deduplication and rescue credit. npm run build passed. Application JS is 164.76 kB, 64.83 kB gzipped. The Phaser vendor bundle still triggers a chunk warning.
+- Chromium with touch emulation passed qa/browser.cjs at seven sizes including offline Continue and decoding the 180, 192 and both 512 pixel launch images offline. qa/evolution.cjs verified saved synthesis into the new route. qa/frontiers.cjs checked map locks, two exits, saved route, radio skip and all chapter launches at 375×667 using seeded route checkpoints. See qa/screens/frontiers.jpg.
+- qa/route.cjs runs against local Vite with the QA panel. It clears targets programmatically to check the real award screens, first fork, reload without extra loot, rescued civilians, boss seals at 10, 40 and 80, and the final unlock. An initial script targeted a fallback button that is hidden when draft choices exist. The passing version picks Ice.
+- No physical iOS install, Android launcher, Steam Deck, sustained hardware frame timing or device audio tests.
+
 # Titans 0.8.0 verification
 
 - 181 Vitest checks passed in eight files. The release build passed TypeScript, Vite and offline generation. Phaser still emits the vendor size warning (1.21 MB). The application JS is 146.30 kB before gzip.
